@@ -618,3 +618,11 @@ receive it automatically and retain access through `manage_options`; other roles
 `can_manage_training`, which controls editing and the dedicated settings route. This capability
 does not itself grant general kader access or bypass person age-group restrictions. Schedule read
 endpoints remain public and training no longer uses a feature toggle.
+
+## ALV permissions
+
+The [ALV workspace](/features/alv/#access-and-eligibility) separates membership eligibility,
+voting management, original page editing/approval/publication, and secretary access.
+The `rondo_alv_manage`, `rondo_alv_edit`, `rondo_alv_approve`, `rondo_alv_publish`, and
+`rondo_alv_secretary` section capabilities do not grant general person access.
+WordPress whole-tree publication and draft previews require `manage_options`.

@@ -5,6 +5,12 @@ title: "REST API"
 
 This document describes all REST API endpoints available in Rondo Club, including both WordPress standard endpoints and custom endpoints.
 
+## ALV voting and publications
+
+`GET` and `POST /rondo/v1/alv` and `/rondo/v1/alv/<id>` serve the ALV workspace.
+See [ALV voting and member publications](/features/alv/#rest-contract) for actions, eligibility,
+version checks, document snapshots and protected PDFs.
+
 ## Authentication
 
 Authenticated application routes use a WordPress session with REST nonce. Routes explicitly documented as public have separate access rules.

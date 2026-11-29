@@ -5,6 +5,13 @@ title: "Data Model"
 
 This document describes the custom post types, taxonomies, and ACF field groups that make up the Rondo Club data model.
 
+## ALV storage
+
+[ALV voting and member publications](/features/alv/#storage-and-concurrency) use three custom
+InnoDB tables for meeting documents, participation and anonymous ballots. WordPress document
+editing uses hierarchical `rondo_alv_page` posts; protected PDFs use private `rondo_alv_pdf` posts
+with base64 post metadata. These are registered by the ALV service in addition to the types below.
+
 ## Custom Post Types
 
 The system uses nine custom post types, registered in `includes/class-post-types.php`. Six are the primary data types documented below; there are also three internal types (`calendar_event`, `rondo_feedback`, `rondo_todo`) covered briefly at the end.
