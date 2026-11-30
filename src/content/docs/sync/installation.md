@@ -116,6 +116,10 @@ chmod 600 /srv/rondo-sync/.env
 
 The cron installer applies `umask 077` and enforces this mode automatically.
 Cached browser sessions are stored with mode `0600` in a mode-`0700` directory.
+Direct clients also write private caches: `data/sportlink-tokens.json` and
+`data/sponsit-session-cache.json`. See [HTTP clients](/sync/direct-http-clients/)
+for expiry, credential variables and transport selection. Chromium is still
+required for browser fallback and the browser-based integrations.
 
 ### 5. Verify Installation
 

@@ -41,11 +41,11 @@ Sync health allows one hour of grace for interval jobs and four hours for other 
 
 ### POST /api/sync/individual
 
-Syncs a single member from Sportlink to Rondo Club. Launches a Playwright browser session to fetch fresh data from Sportlink (person details, parents, functions, committees, and free fields), then syncs the member to WordPress. First, a targeted SearchMembers query looks up the exact KNVB ID with union team data enabled; an absent active match is retried with the inactive-member filter. The partial `/general` response is overlaid on this fresh result, so `KernelGameActivities` and `AgeClassDescription` no longer wait for the next bulk import. A missing or ambiguous member, an incomplete activity/age-class response, or a failed search aborts before person updates; an explicitly empty activity clears the previous value. Search navigation retries a stuck panel once and can refresh an expired session. Fresh parent data overrides the member's record from the latest full snapshot before parent deduplication, so a newly added parent is created or updated immediately and linked to the child in both directions. Other snapshot members remain available so shared parents retain links to siblings.
+Syncs a single member from Sportlink to Rondo Club. Uses direct Sportlink HTTP reads for fresh person details, parents, functions, committees and free fields, with a lazily created Playwright fallback on thrown read errors, then syncs the member to WordPress. See [HTTP clients](/sync/direct-http-clients/) for the per-read recovery rules. First, a targeted SearchMembers query looks up the exact KNVB ID with union team data enabled; an absent active match is retried with the inactive-member filter. The partial `/general` response is overlaid on this fresh result, so `KernelGameActivities` and `AgeClassDescription` no longer wait for the next bulk import. A missing or ambiguous member, an incomplete activity/age-class response, or a failed search aborts before person updates; an explicitly empty activity clears the previous value. The browser fallback retries a stuck search panel once and can refresh an expired session. Fresh parent data overrides the member's record from the latest full snapshot before parent deduplication, so a newly added parent is created or updated immediately and linked to the child in both directions. Other snapshot members remain available so shared parents retain links to siblings.
 
 **Rate limit:** 5 requests per minute.
 
-**Concurrency:** Only one individual sync can run at a time (Sportlink uses TOTP, so only one Playwright session is possible).
+**Concurrency:** Only one individual sync can run at a time; this server-side limit remains in place for direct reads and browser fallback.
 
 #### Request
 
@@ -160,7 +160,7 @@ a concurrent directory lookup 429 and source/validation failures 502. API-key
 failures retain the authentication statuses above. Unexpected errors omit source
 URLs, tokens and response bodies.
 
-`lib/club-directory.js` obtains Sportlink request headers through the shared session
-helper and reads the address-book JSON API. It is an on-demand read service, not a
+`lib/club-directory.js` uses `SportlinkApi` for direct authentication and
+address-book JSON reads, without a browser bootstrap. It is an on-demand read service, not a
 scheduled sync pipeline. See [Club address book](/features/club-directory/) for
 response fields, authentication recovery, idle cleanup and WordPress caching.
