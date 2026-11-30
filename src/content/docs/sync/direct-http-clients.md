@@ -1,0 +1,116 @@
+---
+title: "Sportlink and Sponsit HTTP clients"
+description: Direct source reads, authentication caches and browser fallback in Rondo Sync.
+---
+
+Rondo Sync reads Sportlink's internal Navajo endpoints through `SportlinkApi`
+and Sponsit's Inertia pages through `SponsitApi`. Both use Node's `fetch` without
+starting Chromium. Existing Playwright sessions remain available for callers
+that supply a browser page and for the fallback paths described below.
+Reverse writes to Sportlink still use browser automation.
+
+## Sportlink authentication and configuration
+
+`lib/sportlink-api.js` implements Keycloak authorization code login with PKCE
+(S256), username/password and TOTP. It uses `SPORTLINK_USERNAME`,
+`SPORTLINK_PASSWORD` and the Base32 `SPORTLINK_OTP_SECRET`. Club context is
+resolved from the first `user/ClubAuthorizations` result. Navajo requests send
+Bearer authorization plus `X-Navajo-Entity`, `X-Navajo-Instance` and
+`X-Navajo-Locale: nl`.
+
+Tokens are reused across processes through `data/sportlink-tokens.json`.
+The client uses the returned expiry times, with defaults of one hour for access
+and six hours for refresh tokens, and a 30-second safety margin. It tries a
+refresh before a new login. Cache writes request mode `0600` and new directories
+`0700`; keep this file private and outside Git. This cache is separate from
+Playwright's `data/sportlink-storage-state.json`.
+
+| Optional variable | Default |
+|---|---|
+| `SPORTLINK_IDP` | `https://idm.sportlink.com` |
+| `SPORTLINK_REALM` | `sportlink` |
+| `SPORTLINK_CLIENT_ID` | `sportlink-club-web` |
+| `SPORTLINK_REDIRECT_URI` | `https://club.sportlink.com/` |
+| `SPORTLINK_API_BASE` | `https://club.sportlink.com/navajo/entity/common/clubweb` |
+| `SPORTLINK_TOKEN_CACHE` | `data/sportlink-tokens.json` under the working directory |
+
+`call(endpoint, { params, body, method, union })` defaults to GET, or POST when
+there is a body. Each Navajo request has a 90-second default timeout. HTTP 401
+enters one refresh/retry attempt; callers must still handle a failed retry.
+Non-success responses and Navajo `Error: true` bodies throw errors carrying
+`status`, `data` and `endpoint`. `callAll()` runs a bounded pool, defaulting to
+eight workers; it is not a global rate limiter.
+
+## Sportlink operations and fallback
+
+`lib/sportlink-operations.js` provides search, member bundles, team lists and
+rosters, discipline cases, address-book reads and photo helpers. Search payloads
+come from `FilterMembersSimple` and `FilterMembersExtended`, rather than a
+hardcoded form. HTTP 420 with only violation code `102` refetches both models
+and retries once. Inactive searches select only `INACTIVE`; targeted searches
+try active and inactive records and require an exact relation-code match.
+
+| Read path | Default and recovery |
+|---|---|
+| Active/inactive member lists, teams, discipline | Direct first; on failure the step can fall back to its browser path |
+| Functions/free fields/invoices | Direct authentication is warmed before processing; startup failure can fall back. Later member failures are collected without switching transport |
+| Photos | Direct `MemberHeader` then signed CDN download; per-member failures are collected, rather than automatically retried in Chromium |
+| Individual `--fetch` | Direct search/general/functions/free fields first, with a lazily created browser fallback on thrown errors; membership recovery retries selected failures through the browser |
+| Player history | Direct unless a shared browser page is supplied; selected membership errors get one bounded retry, with relogin only when a session is supplied |
+| Club directory | Direct authentication and JSON reads, without a browser bootstrap |
+
+Step APIs supporting `direct` use `direct: false` to select the browser path and
+`direct: true` to prevent automatic fallback. These are JavaScript options,
+not newly added CLI flags. A supplied Playwright page preserves the existing
+browser reader in the Sportlink steps. Shared callers, including existing
+browser-based orchestration, can therefore still use Chromium.
+
+Functions processes up to eight members concurrently on the direct path; its
+browser path stays sequential with jitter. Teams are processed sequentially,
+with player and staff endpoints fetched together. Team cache replacement occurs
+only after every required roster has been validated. `rosters: false` reads
+validated lists without writing that cache. Direct photo downloads are sequential
+without the browser path's per-member jitter.
+
+## Sponsit authentication and reads
+
+`lib/sponsit-api.js` uses `SPONSIT_URL` (HTTPS), `SPONSIT_USERNAME`,
+`SPONSIT_PASSWORD` and, when challenged, `SPONSIT_OTP_SECRET`. The secret can be
+Base32 or an `otpauth://` URL. Login reads CSRF metadata and cookies, posts the
+credentials, submits the optional two-factor challenge, then validates the
+protected `Contacts/Index` component. Subsequent reads send Inertia headers and
+the page's version. Requests default to a 30-second timeout.
+
+The direct cookie cache is `data/sponsit-session-cache.json`, with a three-hour
+TTL and a protected-page probe before reuse. Cache writes request mode `0600`
+and new directories `0700`. It is separate from the browser's
+`data/sponsit-storage-state.json`; neither file belongs in Git or logs.
+
+`requestInertia()` and `requestFile()` allow one authentication recovery attempt
+for HTTP 401/419, a login redirect or an unexpected content type. Failed reads
+retain the `SponsitRequestError` contract; HTTP 429 and server errors are marked
+retryable. File downloads require the configured origin, an image content type
+and a maximum of 5 MiB by default.
+
+`steps/download-sponsit-contacts.js` uses the direct client by default, falling
+back to `SponsitSession` when a direct read fails in automatic mode. It replaces
+the local mirror only after downloading a complete snapshot.
+`steps/sync-sponsit-to-rondo-club.js` also uses the direct client for sponsor logo
+imports, with browser fallback in automatic mode. Both support the JavaScript
+`direct` option. Sponsor matching, relationship writes and opt-out rules remain
+described in [Sponsor Companies](/features/sponsor-companies/).
+
+## Validation and diagnostics
+
+`test/sponsit-api.test.js` uses a mock transport for password/TOTP login,
+Inertia reads, session expiry, rejected login, typed errors and file validation.
+`test/club-directory.test.js` covers direct bootstrap and stable error mapping;
+`test/team-download-auth.test.js` explicitly selects the browser path for its
+relogin tests. These tests do not establish live upstream availability.
+
+`scripts/benchmark-sportlink.js` compares browser and direct workloads and writes
+`data/sportlink-benchmark.json`; `scripts/benchmark-login-only.js` refreshes cold
+login measurements. They perform real authenticated reads, and some workloads
+write local source caches, so they must only run in the authorized server
+context. `scripts/generate-sportlink-report.js` renders the saved measurements.
+No fixed speedup is guaranteed by the client implementation.

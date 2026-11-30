@@ -29,10 +29,10 @@ pipelines/sync-discipline.js
 **Script:** `steps/download-discipline-cases.js`
 **Function:** `runDownload({ logger, verbose })`
 
-1. Launches headless Chromium via Playwright
-2. Logs into Sportlink Club
-3. Navigates to the discipline cases section
-4. Scrapes case data from the Sportlink interface
+1. Uses `SportlinkApi` for direct authentication by default
+2. Reads `competition/discipline/DisciplineFilters`
+3. Requires `DateFrom` and `DateTo` and passes them to `DisciplineClubCasesPlayer`
+4. Requires a `Cases` array; automatic mode falls back to the browser on direct failure
 5. For each case, extracts:
    - `dossier_id` (unique case identifier, e.g., "T-12345")
    - `public_person_id` (KNVB ID of the person involved)
@@ -132,7 +132,7 @@ Generated as: `"{person_name} - {match_description} - {match_date}"`
 | File | Purpose |
 |------|---------|
 | `pipelines/sync-discipline.js` | Pipeline orchestrator |
-| `steps/download-discipline-cases.js` | Sportlink discipline case scraping (Playwright) |
+| `steps/download-discipline-cases.js` | Sportlink direct discipline reads with browser fallback |
 | `steps/submit-rondo-club-discipline.js` | Rondo Club discipline case API sync |
 | `lib/discipline-db.js` | Discipline SQLite operations |
 | `lib/rondo-club-db.js` | Rondo Club member ID lookup |

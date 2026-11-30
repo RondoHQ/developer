@@ -31,9 +31,9 @@ pipelines/sync-teams.js
 **Script:** `steps/download-teams-from-sportlink.js`
 **Function:** `runTeamDownload({ logger, verbose, page, session, rosters })`
 
-1. Launches headless Chromium via Playwright
-2. Logs into Sportlink Club
-3. Navigates the Sportlink SPA and captures its GET responses for team data:
+1. Uses `SportlinkApi` for direct authenticated reads by default
+2. Falls back to the browser path on direct failure in automatic mode
+3. Fetches the team lists and player/staff JSON endpoints:
    - `UnionTeams` (KNVB-assigned teams, preferred source)
    - `ClubTeams` (club-assigned teams, fallback)
 4. For each team, fetches the team roster:
@@ -50,11 +50,13 @@ pipelines/sync-teams.js
 
 #### Authentication recovery and complete snapshots
 
-`readTeamPage()` matches exact endpoint suffixes and GET requests for both team lists and player/staff rosters. It waits up to 60 seconds per response, allowing Sportlink's own token refresh to recover an initial HTTP 401. If the wait expires after a 401, or the page visibly reports **Je bent uitgelogd omdat je een tijdje niet actief was.**, it calls `session.relogin()` once for that page and reads all its responses again. A plain timeout without that evidence, HTTP 403 or HTTP 500 fails without reauthentication. Persistent authentication failure also fails the download.
+On the browser path, `readTeamPage()` matches exact endpoint suffixes and GET requests for both team lists and player/staff rosters. It waits up to 60 seconds per response, allowing Sportlink's own token refresh to recover an initial HTTP 401. If the wait expires after a 401, or the page visibly reports **Je bent uitgelogd omdat je een tijdje niet actief was.**, it calls `session.relogin()` once for that page and reads all its responses again. A plain timeout without that evidence, HTTP 403 or HTTP 500 fails without reauthentication. Persistent authentication failure also fails the download.
 
-Standalone downloads own and close their `SportlinkSession`. Callers sharing a `page` must also pass its `session` for recovery and retain responsibility for closing it. Both team lists require a `Team` array; every roster response requires a `Person` array, which may be empty. Failed or malformed responses abort before `clearTeamMembers()` and preserve the entire previous team-member snapshot. Failure returns `success: false` with `error` and no `currentSportlinkIds`, preventing missing-team cleanup from using an incomplete download. With `rosters: false`, only validated team lists are returned and no source cache is written.
+Direct downloads validate all rosters before replacing the source cache. Teams are processed sequentially, with player and staff requests paired. See [HTTP clients](/sync/direct-http-clients/).
 
-**Rate limiting:** 500ms-1.5s random jitter between member scrapes.
+Standalone browser downloads own and close their `SportlinkSession`. Callers sharing a `page` must also pass its `session` for recovery and retain responsibility for closing it. Both team lists require a `Team` array; every roster response requires a `Person` array, which may be empty. Failed or malformed responses abort before `clearTeamMembers()` and preserve the entire previous team-member snapshot. Failure returns `success: false` with `error` and no `currentSportlinkIds`, preventing missing-team cleanup from using an incomplete download. With `rosters: false`, only validated team lists are returned and no source cache is written.
+
+**Rate limiting:** Direct team reads are sequential with paired roster requests; the browser path retains 500ms-1.5s random jitter between member scrapes.
 
 ### Step 2: Sync Teams to Rondo Club
 

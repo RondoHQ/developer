@@ -61,6 +61,12 @@ eligible it is selected automatically. With multiple eligible companies,
 exactly one must have `is_primary_pass=true`; otherwise no arbitrary pass is
 issued. Legacy person fields remain a temporary fallback during migration.
 
+## Sponsit source transport
+
+Sponsit contact reads and logo imports default to `SponsitApi`, with a
+Playwright fallback in automatic mode. See [HTTP clients](/sync/direct-http-clients/)
+for credentials, cookie-cache lifetime, Inertia reads and image validation.
+
 ## Names during synchronization
 
 Sportlink separates first name, Dutch infix and surname; Sponsit can include

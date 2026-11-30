@@ -2,7 +2,7 @@
 title: "Sync Architecture"
 ---
 
-Sportlink Club is the member administration system used by Dutch sports clubs, mandated by the KNVB (Royal Dutch Football Association). It is the single source of truth for member data, but it lacks APIs and has a limited, dated web interface. This tool extracts member data from Sportlink and syncs it to the systems where it's actually needed: Laposta for email marketing, Rondo Club (a WordPress site) for club management, and FreeScout for helpdesk support. It also pulls contribution data from Nikki, a separate financial system. The goal is to keep all downstream systems in sync with Sportlink automatically, so club volunteers never have to enter the same data twice.
+Sportlink Club is the member administration system used by Dutch sports clubs, mandated by the KNVB (Royal Dutch Football Association). It is the single source of truth for member data, with an internal Navajo API used by its web interface. This tool extracts member data from Sportlink and syncs it to the systems where it's actually needed: Laposta for email marketing, Rondo Club (a WordPress site) for club management, and FreeScout for helpdesk support. It also pulls contribution data from Nikki, a separate financial system. The goal is to keep all downstream systems in sync with Sportlink automatically, so club volunteers never have to enter the same data twice.
 
 ## System Overview
 
@@ -25,11 +25,11 @@ graph LR
     SYNC -->|Reverse sync| SL
 ```
 
-### Why Browser Automation?
+### Source transports
 
-Neither Sportlink Club nor Nikki provide APIs. All data is extracted by automating their web applications using **Playwright (headless Chromium)**. The sync tool logs in, navigates pages, and intercepts the internal requests (like `SearchMembers`, `MemberHeader`, `MemberFreeFields`, `UnionTeams`) that the web app makes to its own backend. Nikki is different — it has no internal requests to intercept, so contribution data is scraped from HTML tables and CSV exports. The reverse sync also uses browser automation to fill in Sportlink's web forms.
+Sportlink reads default to the direct Navajo HTTP client; Sponsit reads use a direct Laravel/Inertia client. See [HTTP clients](/sync/direct-http-clients/) for authentication, private caches, configuration and the fallback rules per step. Callers supplying a shared browser page retain the Playwright path. Nikki still uses browser scraping of HTML tables and CSV exports. Reverse sync still fills in Sportlink's web forms through Playwright.
 
-`loginToSportlink()` waits up to 45 seconds after OTP submission for the identity-provider redirect to return to `club.sportlink.com` before checking the authenticated page. Shared source readers observe the SPA's retry after an initial 401. Targeted onboarding reads add one bounded recovery attempt through the shared session; see [Sportlink source-read recovery](/features/onboarding/#sportlink-source-read-recovery) for validation and retry limits.
+On the browser path, `loginToSportlink()` waits up to 45 seconds after OTP submission for the identity-provider redirect to return to `club.sportlink.com` before checking the authenticated page. Shared source readers observe the SPA's retry after an initial 401. Targeted onboarding reads add one bounded recovery attempt through the shared session; see [Sportlink source-read recovery](/features/onboarding/#sportlink-source-read-recovery) for validation and retry limits.
 
 ## Schedules
 
@@ -53,7 +53,7 @@ The Functions pipeline prioritizes members updated in Sportlink within the last 
 
 ### Rate Limiting and Delays
 
-When API calls are needed, all pipelines insert delays between requests to avoid overwhelming external services:
+Request pacing depends on the target and transport:
 
 | Target | Delay | Notes |
 |--------|-------|-------|
@@ -61,7 +61,8 @@ When API calls are needed, all pipelines insert delays between requests to avoid
 | Rondo Club API | Exponential backoff on errors | 1s, 2s, 4s on retries |
 | Rondo Club photo uploads | 2s between uploads | Both upload and delete operations |
 | Nikki to Rondo Club | 500ms between updates | |
-| Photo downloads (Sportlink) | 500ms-1.5s between members | Playwright-based, random jitter |
+| Photo downloads (Sportlink) | Sequential direct reads | Browser path retains random jitter |
+| Sportlink Functions direct reads | Up to eight members concurrently | Bounded worker pool |
 | FreeScout API | Exponential backoff on errors | 1s, 2s, 4s on 5xx errors |
 | Sportlink browser scraping | 500ms-1.5s between members | Random jitter to avoid patterns |
 | Reverse sync (Sportlink) | 1-2s between members | Random jitter, exponential backoff on errors |

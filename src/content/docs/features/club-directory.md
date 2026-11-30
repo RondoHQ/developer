@@ -55,17 +55,17 @@ A validated empty source list is a successful search.
 ## Sync source adapter
 
 [Sync's directory routes](/sync/web-api/#club-address-book) require the existing
-API key. `ClubDirectory` uses `SportlinkSession` to open the address-book SPA and
-capture its successful `SearchClubFilter` request headers. It keeps only `accept`,
-`authorization` and the three required `x-navajo-*` headers in memory.
+API key. `ClubDirectory` uses `SportlinkApi` for direct Keycloak/PKCE/TOTP
+authentication, without opening the address-book SPA. See [HTTP clients](/sync/direct-http-clients/)
+for token caching, configuration and request handling.
 
 Subsequent reads call the fixed Sportlink JSON endpoints `ClubSearchList` and
-`ClubOfficials`; they do not scrape HTML tables. Requests have a 20-second timeout
-and reject redirects. An HTTP 401 permits one session relogin and header refresh.
+`ClubOfficials`; they do not scrape HTML tables. The shared client defaults to a 90-second Navajo request timeout and
+one authentication refresh/retry attempt on HTTP 401.
 Detail reads fail if the club ID is unclear or contacts belong to another club.
 
 One lookup runs per directory instance; a concurrent uncached request receives
-429. The session closes on failure, server shutdown or five minutes of inactivity.
+429. The directory releases its client on failure, server shutdown or five minutes of inactivity.
 Unexpected errors become a generic message without source URLs, bodies or tokens.
 This read adapter does not launch a sync pipeline or write the local member mirror.
 

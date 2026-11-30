@@ -44,21 +44,22 @@ pipelines/sync-people.js
 **Script:** `steps/download-data-from-sportlink.js`
 **Function:** `runDownload({ logger, verbose })`
 
-1. Launches headless Chromium via Playwright
-2. Logs into `https://club.sportlink.com/` using `lib/sportlink-login.js`
-3. Handles TOTP 2FA with `lib/totp.js`
-4. Calls Sportlink `SearchMembers` API to get all members
-5. Calls `MemberHeader` API for each member (photo URLs, financial block status)
-6. Stores raw JSON results in `data/laposta-sync.sqlite` → `sportlink_runs` table
-7. Upserts member data into `data/rondo-sync.sqlite` → `rondo_club_members` table
+1. Uses `SportlinkApi` for direct Keycloak/PKCE/TOTP authentication
+2. Builds `SearchMembers` filters from the current simple and extended models
+3. Validates member IDs, deduplicates the result and marks the source complete
+4. Stores raw JSON with `SourceComplete` and `ObservedAt` in `data/laposta-sync.sqlite` → `sportlink_runs`
+
+The step falls back to its browser path on direct failure in automatic mode.
+Later preparation/submission steps update `rondo_club_members`; photo metadata
+is refreshed through `MemberHeader` during photo processing. See [HTTP clients](/sync/direct-http-clients/).
 
 **Output:** `{ success, memberCount }`
 
-**Databases written:**
+**Databases written across download and subsequent processing:**
 - `data/laposta-sync.sqlite`: `sportlink_runs` (full JSON dump)
 - `data/rondo-sync.sqlite`: `rondo_club_members` (per-member data with `source_hash`)
 
-The same authenticated browser session also runs an inactive-member search. This is intentionally
+The People pipeline also uses the shared direct API client for an inactive-member search. This is intentionally
 separate from the active-member import: former members are not re-imported, but their
 `DateOfPassing` remains visible for death-date reconciliation.
 
@@ -226,8 +227,8 @@ for a scoped preview and repair.
 After a successful Laposta submission, the People pipeline checks active list
 entries against former-member email addresses. It requires a complete active
 Sportlink snapshot no more than one hour old and a successful inactive download.
-If the active snapshot has expired, the pipeline uses the shared Sportlink
-session to refresh both snapshots once before planning. It rebuilds the
+If the active snapshot has expired, the pipeline uses the shared Sportlink API client
+to refresh both snapshots once before planning. It rebuilds the
 protection list from the new active snapshot, including parent addresses.
 This protects addresses shared with someone who became active in the meantime.
 
@@ -314,15 +315,15 @@ runs are idempotent and a later Sportlink correction can be reconciled safely.
 **Function:** `runPhotoDownload({ logger, verbose })`
 
 1. Queries `rondo_club_members` for members with `photo_state = 'pending_download'`
-2. If none pending, returns early (no browser launched)
-3. Launches headless Chromium via Playwright
-4. Logs into Sportlink Club
-5. For each pending member: navigates to `/member/member-details/{knvbId}/other`, captures `MemberHeader` API response
+2. If none pending, returns early
+3. Uses the direct `SportlinkApi` client by default
+4. For each pending member, reads `member/MemberHeader` with `PublicPersonId`
+5. Collects per-member failures; supplying a browser page or `direct: false` selects the browser reader
 6. Extracts signed photo URL via `parseMemberHeaderResponse()` from `lib/photo-utils.js`
 7. Downloads photo from CDN URL via `downloadPhotoFromUrl()` from `lib/photo-utils.js`
 8. Saves to `photos/{knvb_id}.{ext}`
 9. Updates `photo_state` to `'downloaded'`
-10. Rate limited: 500ms-1.5s random jitter between members
+10. Direct downloads run sequentially; the browser path retains 500ms-1.5s jitter
 
 **Output:** `{ success, total, downloaded, failed, errors }`
 
@@ -432,7 +433,7 @@ Youth age-class corrections are logged with the KNVB ID, Sportlink value, derive
 | File | Purpose |
 |------|---------|
 | `pipelines/sync-people.js` | Pipeline orchestrator |
-| `steps/download-data-from-sportlink.js` | Sportlink browser automation |
+| `steps/download-data-from-sportlink.js` | Sportlink direct download with browser fallback |
 | `steps/prepare-laposta-members.js` | Field transformation for Laposta |
 | `steps/submit-laposta-list.js` | Laposta API sync |
 | `steps/download-inactive-members.js` | Focused inactive-member Sportlink search |
@@ -440,7 +441,7 @@ Youth age-class corrections are logged with the KNVB ID, Sportlink value, derive
 | `steps/submit-rondo-club-sync.js` | Rondo Club API sync (members + parents + birthdate) |
 | `steps/prepare-rondo-club-members.js` | Rondo Club member data preparation |
 | `steps/prepare-rondo-club-parents.js` | Parent extraction and dedup |
-| `steps/download-photos-from-api.js` | Photo download (Playwright) |
+| `steps/download-photos-from-api.js` | Photo download (direct API or browser) |
 | `steps/upload-photos-to-rondo-club.js` | Photo upload/delete |
 | `lib/photo-utils.js` | Shared photo helpers (MIME types, download, MemberHeader parsing) |
 | `config/field-mapping.json` | Laposta field mapping config |

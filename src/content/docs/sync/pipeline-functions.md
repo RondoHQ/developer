@@ -40,12 +40,12 @@ pipelines/sync-functions.js
 **Script:** `steps/download-functions-from-sportlink.js`
 **Function:** `runFunctionsDownload({ logger, verbose, withInvoice, recentOnly, days })`
 
-1. Launches headless Chromium via Playwright
-2. Logs into Sportlink Club
+1. Warms direct `SportlinkApi` authentication before processing members
+2. Falls back to Playwright on startup failure in automatic mode
 3. Determines which members to process:
    - **Recent mode** (`recentOnly: true`, default): Members with `LastUpdate` within the last N days (default 2), plus VOG-filtered volunteers from Rondo Club API and a deterministic quarter of all active members. The four scheduled runs cover every member once per day because Sportlink does not reliably update `LastUpdate` after a function or committee assignment changes.
    - **Full mode** (`recentOnly: false`, `--all` flag): All tracked members from `rondo_club_members`
-4. For each member, scrapes two pages:
+4. For each member, reads the endpoints corresponding to two tabs:
    - **`/functions` tab**: Extracts committee memberships and club-level functions
      - Committee name, role, start/end dates, active status
      - Club functions (e.g., "Voorzitter", "Secretaris")
@@ -62,9 +62,9 @@ pipelines/sync-functions.js
 
 **Output:** `{ success, total, functionsCount, committeesCount, errors }`
 
-**Rate limiting:** 500ms-1.5s random jitter between member scrapes.
+**Concurrency:** The direct path processes up to eight members concurrently. Member errors are collected without switching transport. The browser path remains sequential with 500ms-1.5s jitter. See [HTTP clients](/sync/direct-http-clients/).
 
-The shared general, functions/committees and free-field readers use `waitForSourceResponse()` to observe a successful SPA retry after an initial 401. A persistent 401 becomes an explicit session-expiry error after the bounded wait. Strict onboarding callers require successful responses and complete field shapes; their [recovery wrapper](/features/onboarding/#sportlink-source-read-recovery) can renew the shared session once. Ordinary Functions reads retain the per-endpoint snapshot rules below.
+On the browser path, the shared general, functions/committees and free-field readers use `waitForSourceResponse()` to observe a successful SPA retry after an initial 401. A persistent 401 becomes an explicit session-expiry error after the bounded wait. Strict onboarding callers require successful responses and complete field shapes; their [recovery wrapper](/features/onboarding/#sportlink-source-read-recovery) can renew the shared session once. Ordinary Functions reads retain the per-endpoint snapshot rules below.
 
 **Critical gotcha:** A successful empty response is authoritative and must remove that member's old rows. A missing, timed-out, non-2xx, or unparseable endpoint response is not a snapshot and must preserve the previous rows.
 
@@ -169,7 +169,7 @@ Note: `MemberHeader` also returns `Photo.Url` and `Photo.PhotoDate`, which are s
 | File | Purpose |
 |------|---------|
 | `pipelines/sync-functions.js` | Pipeline orchestrator |
-| `steps/download-functions-from-sportlink.js` | Sportlink function/committee scraping (Playwright) |
+| `steps/download-functions-from-sportlink.js` | Sportlink direct reads with browser fallback |
 | `steps/submit-rondo-club-commissies.js` | Rondo Club commissie API sync |
 | `steps/submit-rondo-club-commissie-work-history.js` | Rondo Club commissie work history sync |
 | `lib/rondo-club-db.js` | SQLite operations |
