@@ -4,6 +4,8 @@ title: "ALV voting and member publications"
 
 Rondo Club provides an ALV workspace at `/alv`, meeting details at `/alv/:id`, document pages at
 `/alv/:id/pagina/:pageId`, and a secretary workspace at `/alv/:id/secretaris`.
+When exactly one meeting starts in the future, `/alv` opens it directly. Use
+`/alv?weergave=overzicht` for the meeting list, including past meetings.
 `Rondo\Alv\Alv` is initialized by `rondo_init()`; `Rondo\Alv\Publications` handles the
 WordPress document tree and protected PDF downloads. The React screen is `src/pages/Alv/Alv.jsx`.
 
@@ -23,7 +25,7 @@ The API returns independent `rights` flags:
 | `edit` | Board access or `rondo_alv_edit` | Edit the original per-page publication workflow |
 | `approve` | `rondo_alv_approve` | Approve/return original per-page drafts |
 | `publish` | `rondo_alv_publish` | Publish original per-page drafts |
-| `secretary` | `rondo_alv_secretary` | Attendance, guests and participation overview |
+| `secretary` | `rondo_alv_secretary` | Aggregate voting totals, attendance, guests and participation overview |
 
 These section capabilities do not grant general person access. WordPress ALV-page administration,
 whole-tree approval/publication, saved-draft previews, and draft PDF downloads require
@@ -55,14 +57,29 @@ Questions have a UUID, ordered answer options, a secret/open flag, a revision UU
   refresh the question and ask the member to choose again. Existing participation returns
   `{ "received": true }` without replacing the vote.
 
-Members confirm each definitive vote. The **Stemmen** dialog guides them through remaining open
-questions and shows progress. `[alv_stemmingen]` on its own line in a document embeds voting there;
-this marker is interpreted by the React publication renderer. Question details refresh every ten
-seconds, and mutations invalidate the ALV queries. Preview voting controls are read-only.
+Members select an answer and submit it with **Stem uitbrengen**; there is no additional confirmation
+popup. Submission is disabled until an answer is selected and while a request is pending. The
+**Stemmen** dialog guides them through remaining open questions and shows progress. Question details
+refresh every ten seconds, and mutations invalidate the ALV queries.
 
-Management sees turnout, then totals after closure. Open votes additionally expose names and choices
-to management after closure. Secret votes store participation separately from anonymous ballot rows;
-the secretary sees who participated, without answer choices.
+Place voting controls in saved WordPress document content with these markers, interpreted by the
+React publication renderer:
+
+| Marker | Rendered control |
+|---|---|
+| `[alv_stemknop]` | **Stemmen** button opening the voting dialog |
+| `[alv_stemknop tekst="Stem nu"]` | The same button with a custom label |
+| `[alv_stemmingen]` | Embedded voting questions |
+
+Multiple markers are supported. If the current document has no `alv_stemknop` marker, an available
+voting button appears above its content. The button requires open questions the member can vote on.
+The published-member preview also exposes open questions through the button and dialog, with
+read-only answer options and **Voorbeeld** progress instead of vote submission.
+
+Management sees turnout and aggregate totals for both open and secret questions while voting is
+open (**Tussenstand**) and after closure (**Uitslag**). Only closed, non-secret questions expose
+individual names and choices to management. Secret votes store participation separately from
+anonymous ballot rows; secretary participation records never expose an individual answer.
 
 ## WordPress documents and publication snapshots
 
@@ -82,13 +99,18 @@ A changed snapshot must be reviewed again. Members keep seeing the last publishe
 another whole-tree publication succeeds. Administrators see saved drafts by default and can select
 **Bekijk gepubliceerde versie** (`?weergave=leden`) for a focused preview without management controls.
 
+Documents use links in their content for navigation instead of an automatic document menu. Document
+subpages provide **Terug naar de agenda**, and internal ALV links retain `weergave=leden` in the
+published preview. Attachments are not automatically listed below the content; include the protected
+PDF links in the document itself.
+
 HTML is sanitized with `wp_kses_post()`. PDF uploads are limited to 5 MiB, must have a `.pdf` extension
 and start with `%PDF-`. They are private `rondo_alv_pdf` posts with base64 data in `_rondo_alv_pdf`
 meta and a meeting reference in `_rondo_alv_meeting`, rather than public uploads.
 Downloads use `wp-admin/admin-post.php?action=rondo_alv_pdf&meeting=<id>&pdf=<id>`. Administrators
 can download drafts; other users must be signed-in current members and the PDF ID must occur in
 that meeting's live snapshot. Invalid or unauthorized downloads return 404. Responses use
-`Cache-Control: private, no-store`, PDF content type, attachment disposition and `nosniff`.
+`Cache-Control: private, no-store`, PDF content type, inline disposition for browser viewing and `nosniff`.
 
 Uploading a matching kascommissie report or using **Oude PDF-links vervangen door afgeschermde links**
 persists replacement of the supported legacy report link in the saved WordPress content. This is a
@@ -108,6 +130,11 @@ name search, an attendance filter, per-question participation, and adding/removi
 as named guests. Presence and participation are separate: marking someone present or adding a guest
 does not grant a vote. Attendance records contain actor/time; guests use UUIDs. The response contains
 participation IDs but no selected answers.
+
+Above the attendance register, **Tussenstand** lists every open or closed question, counts per answer
+and their sum, including secret questions. These are aggregate results independent of individual
+participation. `secretary.results` contains `id`, `title`, `options` and `totals` in answer order;
+`totals` is `null` when the result could not be read, and the UI shows **Tussenstand niet beschikbaar**.
 
 ## Storage and concurrency
 
@@ -153,7 +180,8 @@ All ALV responses are private and non-cacheable.
 
 Detail includes `eligible`, `questions`, original `pages`, published `tree`, `draft_tree`,
 `draft_front`, `published_front`, `admin_pages_url`, `wordpress_pages`, and `frozen`.
-Management additionally receives `roster`; secretary permission adds `secretary` with `questions`,
-`people`, and `guests`. Unauthorized sections are omitted or empty; do not infer authorization
+Management additionally receives `roster` and question-level `turnout` plus `totals` for open and
+closed questions; closed non-secret questions also include `open_votes`. Secretary permission adds
+`secretary` with `results`, `questions`, `people`, and `guests`. Unauthorized sections are omitted or empty; do not infer authorization
 from navigation visibility. Malformed requests return 400, denied actions 403, missing records 404,
 state/version conflicts 409, and storage/unavailable-service failures 503.
