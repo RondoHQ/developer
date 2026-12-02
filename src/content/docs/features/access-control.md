@@ -65,6 +65,12 @@ Navigation and route guards use the current-user flags. REST permission callback
 
 [Mijn commissies](/features/my-committees/) and `GET /rondo/v1/my-committees` are independent of the directory's `commissies` capability. `has_my_committees` derives from the signed-in person's current published committee assignments and controls the personal menu and route. Only an exact current Voorzitter role grants contacts within that committee; household memberships, administrator status and Verenigingsbreed roles grant no personal committee access. The endpoint returns explicit roster fields without granting general person or committee-record access, and sends `Cache-Control: private, no-store`.
 
+### Match registration module access
+
+`can_access_match_compensation` is a derived current-user flag for the **Wedstrijdvergoedingen** sidebar entry and `/financien/wedstrijdvergoedingen` route. Finance readers/managers and administrators retain access. Other users need `wedstrijdregistratie`, an assignment in `_rondo_match_teams`, and existing access to at least one configured, published team. An assignment alone, team access alone, or an unconfigured team does not open the module.
+
+Registrators without finance access open **Registratie** for their accessible assigned teams. This grants no financial or general staff permissions; financial API operations retain their own checks. See [Match registration and monthly compensation](/features/match-compensation/#configuration-and-access).
+
 ### Coordinator team visibility
 
 Scoped year-group coordinators start on **Relaties** instead of Dashboard. `can_access_dashboard` is false for these accounts, so the sidebar hides Dashboard and the root route redirects to `/people`. Existing management roles retain their dashboard.

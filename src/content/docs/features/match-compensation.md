@@ -2,7 +2,7 @@
 title: Match registration and monthly compensation
 ---
 
-The season **2026–2027** pilot records match selections for configured teams and closes each team's month independently. Registrators use `/teams/{id}/registratie`, linked from the team's match tab. Finance users use `/financien/wedstrijdvergoedingen`. Rondo produces files for external processing; it does not execute bank payments or send data to Nmbrs.
+The season **2026–2027** pilot records match selections for configured teams and closes each team's month independently. Registrators use `/teams/{id}/registratie`, linked from the team's match tab, or **Wedstrijdvergoedingen** in the sidebar at `/financien/wedstrijdvergoedingen`. Finance users use the same sidebar entry. Rondo produces files for external processing; it does not execute bank payments or send data to Nmbrs.
 
 ## Configuration and access
 
@@ -11,6 +11,8 @@ An administrator configures existing published teams with scheme `awc1` or `jo23
 Payroll settings include `debtor_number`, `company_number`, `basis_code`, `bank_code`, `win_code` and `draw_code`. The defaults are `U2150` for starters, `L3090` for wins and `L3091` for draws; the bench code has no default. All six settings must be present before closing a month with payroll rows. Administration numbers accept 1–14 digits without a leading zero. Component codes use `U` or `L` followed by four digits; the bench code must start with `U`.
 
 Registrators need `wedstrijdregistratie`, a team ID in `_rondo_match_teams` and existing access to that team. Configuration cannot grant otherwise missing team access. Removing an assignment revokes registration access; finance permission alone does not allow editing selections. Teams with registration history cannot be removed or switched to another scheme.
+
+The current-user response exposes `can_access_match_compensation`, derived by `CompensationService::can_access()`. It is true for finance readers/managers and administrators, or a registrator with access to at least one configured, published team assigned to them. The sidebar entry and `/financien/wedstrijdvergoedingen` route use this flag. Registrators without finance access start on **Registratie** and see only their accessible assigned teams; finance users start on **Maandverwerking**. The team-specific route always starts on **Registratie**. This module access grants no financial or general staff permissions; monthly previews, agreements and processing retain their separate server-side checks.
 
 Finance readers can inspect monthly totals and batches. Their IBAN values are masked to the final four characters; responses omit account-holder names, Nmbrs names, employee numbers, agreement snapshots and participation allocations. Finance managers and administrators can manage agreements, close months, export, record processing and open correction rounds. Agreement access also requires access to the published person. Only administrators configure or import. Financial previews omit individual absence reasons.
 
