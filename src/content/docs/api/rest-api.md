@@ -480,6 +480,7 @@ Get information about the currently logged in user.
   "can_access_fairplay": false,
   "can_access_vog": false,
   "can_access_financieel": false,
+  "can_access_match_compensation": false,
   "can_edit_financieel": false,
   "can_switch_accounts": false,
   "feedback_intro_seen": false,
@@ -491,6 +492,8 @@ Get information about the currently logged in user.
 ```
 
 `linked_person_name` is `null` when the user has no linked person record. `active_functies` is an empty array when there are no current job titles. `is_parent` is derived from a current `child` relationship to a published, non-former person and controls whether a sponsor keeps **Mijn inschrijftaken** as their default landing page.
+
+`can_access_match_compensation` controls the [match-compensation module](/features/match-compensation/#configuration-and-access) sidebar item and route. It includes eligible assigned registrators as well as administrators and finance users; it does not grant financial permissions.
 
 `feedback_intro_seen` is `false` until the user acknowledges the one-time explanation beside the feedback button.
 
