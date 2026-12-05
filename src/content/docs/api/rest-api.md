@@ -499,11 +499,11 @@ Get information about the currently logged in user.
 
 ---
 
-### Shared-email Account Switcher
+### Parent-child Account Switcher
 
-`can_switch_accounts` signals that another eligible person shares a primary or secondary email address. It does not expose account names or prove mailbox ownership.
+`can_switch_accounts` signals an eligible linked child under eighteen sharing a primary or secondary email address, or the return path to the original parent in a switched child session. Shared addresses alone do not allow switching to unrelated people or adult children. The flag does not expose names or prove mailbox ownership.
 
-The cookie-authenticated `/rondo/v1/user/account-switcher` routes provide status (`GET`), email confirmation (`POST /verify` with `email`), switching (`POST /switch` with `person_id`) and activation (`POST /activate` with `person_id`). See [Account switching](/features/account-switching/#rest-api) for response fields, durable exact-address proof, revocation and errors.
+The cookie-authenticated `/rondo/v1/user/account-switcher` routes provide status (`GET`), email confirmation (`POST /verify` with `email`), switching (`POST /switch` with `person_id`) and selected-child account creation (`POST /activate` with `person_id`, returning the password setup URL). See [Account switching](/features/account-switching/#rest-api) for response fields, durable exact-address proof, revocation and errors.
 
 ---
 

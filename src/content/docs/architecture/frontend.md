@@ -528,6 +528,8 @@ The generated worker remains in `dist/sw.js`, but WordPress serves it publicly a
 
 Every `/wp-json/` request uses Workbox `NetworkOnly`. Private REST responses are no longer kept in the old `api-cache`, so they cannot cross identities during [account switching](/features/account-switching/). The switcher clears query state and legacy API cache, reloads the app with the target permissions and nonce, and signals other tabs through `rondo-account-changed`.
 
+The dashboard hook does not seed the `current-user` query from its cached `current_user` response. Account-switcher availability and other current-user flags remain owned by the current-user query, so an older dashboard response cannot hide the switcher.
+
 ### Dashboard preload
 
 WordPress starts the dashboard REST request from the HTML head so it can overlap with JavaScript startup. This preload only runs for an authenticated request to the site root. Direct links to another SPA route must not preload the dashboard, because the response would be discarded while still consuming PHP and database capacity.

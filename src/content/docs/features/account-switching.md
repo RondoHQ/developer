@@ -1,11 +1,11 @@
 ---
 title: Account switching
-description: Switch between people sharing a confirmed email address, with fresh permissions and safe session handling.
+description: Parents can open their minor children’s accounts through a confirmed shared mailbox and return within the switched session.
 ---
 
-You can switch to another person's account when you share the same email address. Open **Wissel van account** at `/wissel-account`. The shared address can be in either email field. You do not need a family link.
+Parents can open the accounts of their linked children under eighteen from **Wissel van account** at `/wissel-account`. Parent and child must share the exact confirmed email address, in either email field. A shared mailbox alone does not make an unrelated person, partner or adult child eligible.
 
-The sidebar shows the link when `GET /rondo/v1/user/me` returns `can_switch_accounts: true`. Demo users do not see it. This flag only signals that another eligible person shares an address; it does not grant access or reveal their name.
+The sidebar shows the link when `GET /rondo/v1/user/me` returns `can_switch_accounts: true`. Demo users do not see it. This flag signals an eligible minor child on a shared address, or a return path to the parent in a switched session. It does not grant access or reveal names.
 
 ## Proving mailbox access
 
@@ -21,11 +21,13 @@ Proof of a secondary address grants access only through that address. It does no
 
 ## Switching accounts
 
-The chooser lists eligible published people matching the confirmed address. For an existing account, both the person and user must link to each other. The user must also have the `read` capability. Eligibility follows [account activation](/features/account-activation/), including its former-member exceptions. The lookup includes all matches, without the former twenty-person limit.
+The parent’s chooser lists their own account and eligible children matching the confirmed address. Children must have a current `child` relationship, be published and non-former, and meet [account activation](/features/account-activation/) eligibility. A valid, non-future birthdate must establish an age under eighteen on the current date in the WordPress timezone; missing or invalid dates exclude the child. Existing accounts must link bidirectionally to the person, have the `read` capability, and have no pending guardian claim. All matching minor children are included, without a twenty-person limit.
 
 **Wisselen** rechecks the source mailbox, target membership, account links and Magic Login rules before it changes the logged-in user. Rondo ends the current session and starts one for the target user with the same expiry. The new account has its own permissions and REST nonce. Switching again does not extend the session.
 
-**Account activeren** opens the existing activation picker for an eligible person without an account. This action creates an activation URL. It does not create an account itself.
+**Account aanmaken** immediately provisions only the selected eligible child without an account and opens the existing password setup page. It does not open a shared-mailbox identity picker or change the parent’s current session. Eligibility is checked again before provisioning.
+
+The child session stores the original parent’s person and user IDs in `rondo_switch_parent`. In that browser session, the chooser offers the current child and **Terug naar mijn account**. It permits only a return to the original parent; reaching another child requires returning first. The parent’s account link and eligibility are rechecked. This return path is not copied to the child’s other sessions or persisted as mailbox proof on the child account. A fresh child login does not inherit it. Parents with multiple eligible mailboxes can choose **Ander e-mailadres bevestigen**.
 
 After a successful response, the frontend cancels and clears TanStack Query data and deletes the old `api-cache`. It then opens the returned URL. Before switching an existing account, it unregisters the old service worker. The next app startup registers the current worker. A `rondo-account-changed` storage event reloads other open tabs when local storage is available. The [REST session recovery guard](/architecture/frontend/#api-client) also handles requests from an old identity.
 
@@ -40,14 +42,14 @@ All routes use `/rondo/v1/user/account-switcher`. They require a logged-in user;
 | `GET` | none | none | `available`, `verified`, `email`, `emails`, `accounts` |
 | `POST` | `/verify` | `email` | `{ "sent": true }` |
 | `POST` | `/switch` | positive integer `person_id` | `redirect_url` for the target account |
-| `POST` | `/activate` | positive integer `person_id` | `redirect_url` for the activation picker |
+| `POST` | `/activate` | positive integer `person_id` | provisions the selected child and returns a password setup `redirect_url` |
 
-Status responses send `Cache-Control: no-store, private`. Each account entry has `person_id`, `name`, `current` and `active`; `accounts` is empty until mailbox proof is valid. `emails` contains the current person's eligible shared addresses.
+Status responses send `Cache-Control: no-store, private`. Each account entry has `person_id`, `name`, `current` and `active`; `accounts` is empty until mailbox proof is valid. `emails` contains only the parent’s addresses with eligible minor children. In a switched child session, status instead returns `available: true`, `verified: true`, `email: ""`, `emails: []` and the current child plus original parent. Verification and activation are unavailable in that session.
 
-A denied action returns HTTP 403 `rondo_switch_forbidden`. Verification throttling returns HTTP 429 `rondo_switch_rate_limit`; mail failure returns HTTP 502 `rondo_switch_mail_failed`. Invalid route arguments return HTTP 400, and logged-out requests return HTTP 401.
+A denied action returns HTTP 403 `rondo_switch_forbidden`. Verification throttling returns HTTP 429 `rondo_switch_rate_limit`; mail failure returns HTTP 502 `rondo_switch_mail_failed`. Activation-service errors carry HTTP 409. Invalid route arguments return HTTP 400, and logged-out requests return HTTP 401.
 
 ## Code and tests
 
 `Rondo\Users\AccountSwitcher` owns proof, eligibility and session replacement. `Rondo\REST\AccountSwitcher` registers the routes; `src/pages/AccountSwitcher.jsx` implements the chooser.
 
-`tests/Wpunit/AccountSwitcherTest.php` covers exact primary and secondary mailboxes, persistent confirmation, revocation across sessions, unrelated people and account activation. It also checks target permissions, nonce replacement, unchanged expiry, invalid links, expired sessions, token replay, rate limits, mail failure and more than twenty matches.
+`tests/Wpunit/AccountSwitcherTest.php` covers exact primary and secondary mailboxes, persistent confirmation, revocation across sessions, exclusion of unrelated people and adult or unknown-age children, selected-child provisioning, and session-only return to the parent. It also checks target permissions, nonce replacement, unchanged expiry, invalid links, expired sessions, token replay, rate limits, mail failure and more than twenty matching minor children.
