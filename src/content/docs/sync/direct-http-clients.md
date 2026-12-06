@@ -13,10 +13,19 @@ Reverse writes to Sportlink still use browser automation.
 
 `lib/sportlink-api.js` implements Keycloak authorization code login with PKCE
 (S256), username/password and TOTP. It uses `SPORTLINK_USERNAME`,
-`SPORTLINK_PASSWORD` and the Base32 `SPORTLINK_OTP_SECRET`. Club context is
-resolved from the first `user/ClubAuthorizations` result. Navajo requests send
-Bearer authorization plus `X-Navajo-Entity`, `X-Navajo-Instance` and
-`X-Navajo-Locale: nl`.
+`SPORTLINK_PASSWORD` and the Base32 `SPORTLINK_OTP_SECRET` when TOTP is
+required. Login also accepts an authorization-code redirect immediately after
+the password step. Code exchange and token refresh use the injected `fetchImpl`
+transport, including during login and cache recovery.
+
+Club context is resolved through `user/ClubAuthorizations` in the `Generic`
+tenant. The client chooses the authorization marked `IsSelected`, falling back
+to the first result, and uses its `UnionId` and `ClubId` for subsequent context
+(an explicit constructor `union` remains an override). Member and team requests
+use that union, such as `KNVB`. An explicit `call('user/ClubAuthorizations')`
+also defaults to `Generic` without another context lookup; a per-call `union`
+option overrides tenant selection. Navajo requests send Bearer authorization
+plus `X-Navajo-Entity`, `X-Navajo-Instance` and `X-Navajo-Locale: nl`.
 
 Tokens are reused across processes through `data/sportlink-tokens.json`.
 The client uses the returned expiry times, with defaults of one hour for access
@@ -36,7 +45,10 @@ Playwright's `data/sportlink-storage-state.json`.
 
 `call(endpoint, { params, body, method, union })` defaults to GET, or POST when
 there is a body. Each Navajo request has a 90-second default timeout. HTTP 401
-enters one refresh/retry attempt; callers must still handle a failed retry.
+enters one refresh/retry attempt. Each attempt reads the current access token,
+so the retry sends the newly issued token. If refresh fails, the client clears
+its in-memory tokens and re-enters token acquisition before retrying. A second
+401 throws; callers must still handle a failed retry.
 Non-success responses and Navajo `Error: true` bodies throw errors carrying
 `status`, `data` and `endpoint`. `callAll()` runs a bounded pool, defaulting to
 eight workers; it is not a global rate limiter.
@@ -101,6 +113,12 @@ imports, with browser fallback in automatic mode. Both support the JavaScript
 described in [Sponsor Companies](/features/sponsor-companies/).
 
 ## Validation and diagnostics
+
+`test/sportlink-api.test.js` uses an injected transport to cover `Generic`
+authorization probes, selected-club context, refreshed-token retries, persistent
+401 failures and password-only authorization-code exchange. Login errors omit
+the redirect URL; keep tokens and authentication URLs with query parameters out
+of diagnostic logs.
 
 `test/sponsit-api.test.js` uses a mock transport for password/TOTP login,
 Inertia reads, session expiry, rejected login, typed errors and file validation.
