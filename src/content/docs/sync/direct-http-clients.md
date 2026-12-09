@@ -62,6 +62,12 @@ hardcoded form. HTTP 420 with only violation code `102` refetches both models
 and retries once. Inactive searches select only `INACTIVE`; targeted searches
 try active and inactive records and require an exact relation-code match.
 
+The active bulk member download passes `includeUnionTeams: true`, which sets
+`FETCHUNIONTEAMS` to `'true'` in the simple or extended filter model. If neither
+model exposes that option, the direct search throws `SearchModelError` instead
+of silently omitting bond teams. Each search clones the cached models, so this
+opt-in does not change subsequent searches that omit the option.
+
 | Read path | Default and recovery |
 |---|---|
 | Active/inactive member lists, teams, discipline | Direct first; on failure the step can fall back to its browser path |

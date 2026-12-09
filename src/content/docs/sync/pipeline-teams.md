@@ -110,6 +110,16 @@ Both commands fetch only the fresh Sportlink team lists, without downloading ros
 
 **Important:** The work history sync only touches entries it previously created (tracked via `rondo_club_work_history` table). Manually added work history entries in Rondo Club are left untouched.
 
+The quick sync combines roster assignments with `UnionTeams` and `ClubTeams`
+from the latest member-search snapshot as a safety net. When a tracked team
+name or code disappears, it resolves both old and current names to Rondo team
+IDs. If the same ID is still present under another name, it removes only the
+obsolete SQLite tracking alias (`replacedAliases`), preserving the current
+work-history assignment. For example, dropping `O12-3` while `Club O12-3`
+still resolves to the same team does not end that membership. An assignment
+whose resolved ID is absent still follows the removed-assignment path above.
+`test/work-history-reconciliation.test.js` covers this distinction.
+
 Same-named teams (for example Saturday and Sunday AWC 4) never overwrite one another in lookup maps. Both names and codes must be unique, or the quick sync resolves the member against exactly one current Sportlink roster. Multiple matches are left to the detailed membership sync. Detailed membership records with `PublicTeamId` use that ID exclusively; an unknown ID remains external history rather than falling back to a current namesake.
 
 ### Step 4: Enrich Work History with Sportlink Dates

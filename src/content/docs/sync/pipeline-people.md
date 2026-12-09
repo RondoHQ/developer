@@ -45,7 +45,7 @@ pipelines/sync-people.js
 **Function:** `runDownload({ logger, verbose })`
 
 1. Uses `SportlinkApi` for direct Keycloak/PKCE/TOTP authentication
-2. Builds `SearchMembers` filters from the current simple and extended models
+2. Builds `SearchMembers` filters from the current simple and extended models, explicitly enabling the bond-team column (`includeUnionTeams: true`)
 3. Validates member IDs, deduplicates the result and marks the source complete
 4. Stores raw JSON with `SourceComplete` and `ObservedAt` in `data/laposta-sync.sqlite` → `sportlink_runs`
 
