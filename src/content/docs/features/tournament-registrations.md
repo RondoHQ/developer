@@ -48,6 +48,32 @@ most once; removed staff immediately lose access. Every change is recorded in th
 activity. Removing the selected contact from an open draft clears that choice, while a submitted
 contact and all financial snapshots remain unchanged.
 
+## Programme uploads and participant display
+
+`POST /rondo/v1/tournaments/{id}/program` is manager-only. Send a PDF as the actual
+`program_file` part of a `multipart/form-data` request, alongside `program_message`,
+`program_url` and `action` (`save`, `preview` or `send`). The React client submits
+`FormData` with the multipart content type so the browser includes the file bytes.
+A `program_file` value serialized into JSON without an uploaded file returns HTTP 400
+`rondo_tournament_program_upload_invalid` before saving or sending anything.
+
+`TournamentProgramService` accepts only validated PDF uploads up to 10 MB and stores
+an attachment in the WordPress media library, parented to the tournament. Saving or
+previewing persists the programme but sends no email. Sending requires a published,
+non-archived tournament, a PDF or programme URL and at least one valid recipient from
+submitted registrations. A saved PDF must still be readable; otherwise sending returns
+HTTP 409. Each outgoing programme email includes the PDF attachment when present.
+
+The participant page at `/mijn-toernooien/{entry_id}` displays **Toernooiprogramma**
+whenever the tournament has a message, PDF or URL, including before the entry is
+submitted. The response fields `program_message`, `program_attachment_url` and
+`program_url` supply the message, **Programmaboekje (PDF)** and **Open programma**
+links. This reflects the saved programme; it does not depend on an email having been sent.
+
+`TournamentOperationsTest.php` covers rejecting JSON-serialized files without state
+changes, exposing saved PDF/message data, and attaching the PDF to programme email.
+The UI rendering is implemented in `TournamentEntry.jsx`.
+
 ## Supplemental teams after confirmation
 
 Assigned staff can use **Extra teams aanmelden** on a submitted root registration while the tournament is open and the internal deadline has not passed, including when the original invoice is already paid. Enter only the additional teams/player counts and choose a complete current contact. Each supplement snapshots its own price and contact and gets a separate invoice and persistent payment link when its total is positive. Free supplements have `payment_state: not_applicable` and no invoice. Original team/player totals, contact and paid invoice remain unchanged.

@@ -63,7 +63,7 @@ Navigation and route guards use the current-user flags. REST permission callback
 
 ### Personal committee rosters
 
-[Mijn commissies](/features/my-committees/) and `GET /rondo/v1/my-committees` are independent of the directory's `commissies` capability. `has_my_committees` derives from the signed-in person's current published committee assignments and controls the personal menu and route. Only an exact current Voorzitter role grants contacts within that committee; household memberships, administrator status and Verenigingsbreed roles grant no personal committee access. The endpoint returns explicit roster fields without granting general person or committee-record access, and sends `Cache-Control: private, no-store`.
+[Mijn commissies](/features/my-committees/) and `GET /rondo/v1/my-committees` are independent of the directory's `commissies` capability. `has_my_committees` derives from the signed-in person's current published committee assignments and controls the personal menu and route. Only an exact current Voorzitter role grants contacts within that committee; household memberships and administrator status grant no personal committee access. A current Coördinator toernooien role in the published Verenigingsbreed container is projected onto the published Toernooien committee and grants its basic personal roster, without contact permission. Other Verenigingsbreed roles remain excluded. The endpoint returns explicit roster fields without granting general person or committee-record access, and sends `Cache-Control: private, no-store`.
 
 ### Match registration module access
 

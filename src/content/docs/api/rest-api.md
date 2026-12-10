@@ -86,8 +86,12 @@ without the old checkout URL; failed link creation is retried automatically thro
 
 Tournament detail responses contain overall and per-age-group totals, lifecycle and external status,
 programme state and private activity history. `POST .../program` accepts `action=save`, `preview` or
-`send`, plus an optional PDF upload or programme URL. Preview and send return deduplicated recipients
-and invalid addresses; send also returns the individual delivery results.
+`send`, plus `program_message`, `program_url` and an optional PDF upload. Upload the PDF as the actual
+`program_file` part of `multipart/form-data` (maximum 10 MB); a JSON-serialized file without an
+upload returns HTTP 400 `rondo_tournament_program_upload_invalid` before saving or sending.
+See [programme uploads and participant display](/features/tournament-registrations/#programme-uploads-and-participant-display).
+Preview and send return deduplicated recipients
+and invalid addresses; send also returns the send timestamp and success/failure counts.
 
 **Headers:**
 ```

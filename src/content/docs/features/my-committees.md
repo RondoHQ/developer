@@ -8,7 +8,9 @@ The personal **Mijn commissies** menu opens `/mijn-commissies`. It shows each of
 
 `Rondo\Commissies\MyCommittees::committees_for_user()` resolves only the user's own `rondo_linked_person_id`. The linked person must be published and not a former member. A qualifying `work_history` row needs a nonempty, trimmed `job_title` and a published `commissie` in its `team` relation. Child or other household memberships do not qualify, and an administrator role alone grants no personal roster.
 
-The Sportlink container named **Verenigingsbreed** is excluded after decoding the title, trimming whitespace and comparing case-insensitively. Club-wide roles, including Voorzitter in that container, grant neither a personal committee nor contacts in another committee.
+The Sportlink container named **Verenigingsbreed** is excluded after decoding the title, trimming whitespace and comparing case-insensitively. A current `Coördinator toernooien` role in that published container is projected onto the published committee titled **Toernooien**. This adds the coordinator to its roster and grants their own **Mijn commissies** entry without changing stored work history. The role comparison trims whitespace and ignores case and accents. Ended assignments, former members and unrelated club-wide roles are excluded. Other club-wide roles, including Voorzitter in that container, grant neither a personal committee nor contacts in another committee.
+
+The projected coordinator role does not grant contact access: the coordinator sees basic roster identities unless they also hold a current Voorzitter role in Toernooien. Its chairperson can see the coordinator with the usual contact allowlist. See [Tournament registrations](/features/tournament-registrations/#roles-and-assignment).
 
 `RosterPerson::is_current_position()` supplies the same date rules as [Mijn team](/features/my-team/): future starts, expired ends and malformed dates are excluded; start and end dates are inclusive in the WordPress timezone. An explicitly inactive assignment with no end date is excluded. Explicit dates take precedence over stale status flags.
 
@@ -34,4 +36,4 @@ The endpoint sends `Cache-Control: private, no-store`; its service-worker route 
 
 ## Source verification
 
-`tests/Wpunit/MyCommitteesTest.php` covers exact response keys, contact and role deduplication, per-committee permission isolation, date/status exclusions, inclusive end dates, chairperson downgrade and membership revocation, former/unpublished people, anonymous and unlinked users, request-parameter scope, read-only routing, unchanged general person access, exact chairperson roles, administrator/team-role non-grants, and the Verenigingsbreed exclusion.
+`tests/Wpunit/MyCommitteesTest.php` covers exact response keys, contact and role deduplication, per-committee permission isolation, date/status exclusions, inclusive end dates, chairperson downgrade and membership revocation, former/unpublished people, anonymous and unlinked users, request-parameter scope, read-only routing, unchanged general person access, exact chairperson roles, administrator/team-role non-grants, the Verenigingsbreed exclusion, and the tournament-coordinator projection without new contact permissions.
