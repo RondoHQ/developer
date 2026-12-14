@@ -81,6 +81,8 @@ Manual Businessclub contacts and Sponsit contacts use the same name comparison
 for the sponsor Laposta list. That list receives the complete surname in
 `achternaam`, including any separate infix.
 
+When a Sponsit primary contact changes to a person not yet in Rondo, Sync creates that person through the sponsor contact endpoint without forcing `is_primary` on append. It then replaces the complete contacts list in one PATCH to switch the primary and retain or remove the former relation according to source data. Pending new people keep a company in the update plan even if its preview payload otherwise matches; a successful rerun converges without duplicate contacts.
+
 ## Migration
 
 `wp rondo sponsors migrate` is a read-only dry-run. It groups legacy sponsor

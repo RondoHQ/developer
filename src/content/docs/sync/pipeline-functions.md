@@ -60,7 +60,11 @@ pipelines/sync-functions.js
    - **Recent mode**: Replaces rows only for members whose endpoint returned successfully, including valid empty responses. Members outside the run and failed endpoints keep their previous rows.
    - **Full mode**: Clears the complete table only when that endpoint succeeded for every processed member. A partial run falls back to per-member replacement so failed responses cannot cause false removals.
 
-**Output:** `{ success, total, functionsCount, committeesCount, errors }`
+**Output:** `{ success, total, functionsCount, committeesCount, awaitingPeople, errors }`
+
+On the direct path, HTTP 420 with exactly `INVALID_PERSON_ID_INCLUDE` triggers one shared fresh active-member search across workers. Only a complete, nonempty, unique list proving that the rejected ID is absent converts the failure to an `awaitingPeople` skip. Functions does not retire that identity; the next People sync owns reconciliation. An ID still present, an inconclusive/failed roster lookup, other status codes or additional violation codes remain errors.
+
+Full downloads preserve cached free fields and invoice data for members whose processing failed, including those awaiting People sync. Successfully read function/committee snapshots still follow the per-endpoint rules above. The summary and run tracker report `awaitingPeople` separately as skipped. `functions-stale-member.test.js` covers these boundaries and preservation of failed-member data.
 
 **Concurrency:** The direct path processes up to eight members concurrently. Member errors are collected without switching transport. The browser path remains sequential with 500ms-1.5s jitter. See [HTTP clients](/sync/direct-http-clients/).
 

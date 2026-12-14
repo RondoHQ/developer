@@ -48,7 +48,7 @@ There is no assignment post type. A shift's `assigned_persons` meta holds an arr
 | `_shift_attendance_log` | Append-only added/removed records with person, actor and timestamp for retrospective corrections. |
 | `_shift_assignment_mode_{person_id}` | `assigned` for an explicit duty; `signup` or missing preserves normal self-cancellation rules. |
 | `_shift_email_assignment_sent_{person_id}` | Transport acceptance time of the duty assignment notice. |
-| `_no_show_{person_id}` | No-show marker, set by an admin within the 72-hour window after the shift. |
+| `_no_show_{person_id}` | Private no-show marker with actor, timestamp and optional note, set by an administrator or volunteer coordinator from shift start until 72 hours after its end. |
 | `_shift_customized` | The shift was edited by hand, so template re-rollout must never overwrite or delete it. |
 
 Because `assigned_persons` is a single serialized value, every mutation runs inside
@@ -126,6 +126,14 @@ Holders of the `vrijwilligers` capability manage the programme. Beyond the CPTs,
 | `POST /rondo/v1/shifts/{id}/assignees` | Put a person on an upcoming shift under normal rules, or use `retroactive: true` to record a finished shift's helper. |
 | `DELETE /rondo/v1/shifts/{id}/assignees/{person_id}` | Remove an ordinary assignee with notification, or correct a retrospectively added helper without mail. |
 | `POST /rondo/v1/shifts/{id}/cancellation` | Cancel the whole shift, with audited credit rules and notifications. |
+
+### Attendance and corrections
+
+Administrators and holders of `vrijwilligers` can mark an assigned person absent through `POST /rondo/v1/shifts/{id}/no-show` with `person_id` and optional `note` (at most 1000 characters). Marking requires a published, started shift with status `open`, `vol` or `voltooid`, valid local start/end times, and no more than 72 hours since its end. Duplicate marks return 409; an expired window returns 410. `revert: true` removes an existing marker (409 if absent). The original signup stays intact; undo a no-show before removing the assignment.
+
+The editor exposes `no_shows` and `can_mark_no_show` only to coordinators/administrators. `GET /rondo/v1/shifts/no-shows` supplies the private overview at `/vrijwilligers/no-shows`, searchable by person, shift and note. Both overview and authorized editor responses use `Cache-Control: private, no-store`. Ordinary cancellations are omitted from this list; correction cancellations retain their no-shows.
+
+A started or completed shift can be cancelled as an attendance correction through `POST /rondo/v1/shifts/{id}/cancellation`. Supply a nonempty `reason` and explicit boolean `correction_credit`; omission returns 409. It stores variant `correction`, keeps assignments and sends no cancellation mail. Future shifts retain the existing 48-hour credit rule and reject a correction override. No-shows never earn credit, even when the corrected shift awards credit to other assignees; the personal shift response reflects this exception.
 
 ### Email after coordinator removal
 

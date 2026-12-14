@@ -529,7 +529,7 @@ uses:
 
 `POST /rondo/v1/shifts/{shift_id}/cancellation`
 
-The optional JSON field `reason` is included in the notification email. The backend calculates the
+For future shifts, the optional JSON field `reason` is included in the notification email. The backend calculates the
 policy variant from the WordPress timezone and the shift start; the manager cannot override it:
 
 | Notice before `start_datetime` | Variant | Counts as completed | Member action |
@@ -543,13 +543,18 @@ reason as post meta. The `assigned_persons` array is deliberately retained for a
 credit attribution. The operation uses the same per-shift write lock as signup changes and is
 idempotent.
 
-Every assignee with a valid primary or secondary email receives a personal HTML email immediately.
+For future-shift cancellations, every assignee with a valid primary or secondary email receives a personal HTML email immediately.
 Per-person send markers prevent duplicates; repeating the endpoint only retries recipients whose
 earlier `wp_mail()` call failed. The response reports sent, failed and missing-email counts.
 Cancelled shifts receive no reminders or surveys and disappear from the availability calendars.
 They remain under **Mijn diensten → Historie**, labelled **telt mee** or **telt niet mee**.
 
-Both cancellation variants are editable per `dienst_type` at
+Started or completed shifts use variant `correction`: supply a required reason and explicit
+`correction_credit: true` or `false`. Assignments remain in history, but no cancellation email is sent.
+No-shows retain their absence count and never receive cancellation credit. See
+[attendance and corrections](/features/volunteer-shifts/#attendance-and-corrections) for the private no-show overview and reversal contract.
+
+Both future-shift cancellation variants are editable per `dienst_type` at
 `/vrijwilligers/diensttypes/{dienst_type_id}`. The early variant uses
 `cancellation_early_email_subject` and `cancellation_early_email_body`; the last-minute variant uses
 `cancellation_last_minute_email_subject` and `cancellation_last_minute_email_body`. Empty values fall

@@ -31,6 +31,10 @@ Supply both historical dates or neither; do not combine dates with `--snapshot`.
 
 Days absent from source exports are skipped, not fabricated as zero. The current day is provisional until a complete 06:00 boundary is covered. Existing PDF archives and invoice claims are protected by the [Club import contract](/integrations/twelve/). Snapshots are retained for audit; monitor disk usage under `data/twelve`.
 
+## Split-payment deposits
+
+For a basket split across payments using the same recognized method, `lib/twelve-export.js` deducts the parent deposit exactly once when each child deposit equals its independently rounded proportional share. The adjustment requires matching funded/product totals and children with no discount or no-sale amount. It corrects both upward and downward rounding in payment, product and basket allocations; unrelated discrepancies remain visible to reconciliation. `twelve-export.test.js` covers both directions and row-order independence.
+
 ## Payment details without VAT
 
 Since Rondo Sync 0.21.2, `lib/twelve-report.js` also skips `MANUAL` payment-detail rows when their net amount and all VAT cells are blank. The same rule covers `Maestro`, `MasterCard`, `Visa`, `V-PAY`, `REPRINT` and `??`, only in the Revenue payment-method table. These details repeat revenue already included in the validated totals. Both table layouts are supported, with or without the optional `Geen BTW` column.

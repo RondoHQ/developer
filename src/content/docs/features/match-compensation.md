@@ -2,7 +2,7 @@
 title: Match registration and monthly compensation
 ---
 
-The season **2026–2027** pilot records match selections for configured teams and closes each team's month independently. Registrators use `/teams/{id}/registratie`, linked from the team's match tab, or **Wedstrijdvergoedingen** in the sidebar at `/financien/wedstrijdvergoedingen`. Finance users use the same sidebar entry. Rondo produces files for external processing; it does not execute bank payments or send data to Nmbrs.
+The season **2026–2027** pilot records match selections for configured teams and closes each team's month independently. Registrators use `/teams/{id}/registratie`, linked from the team's match tab, or **Wedstrijdvergoedingen** in the sidebar at `/financien/wedstrijdvergoedingen`. Finance users use the same sidebar entry. Rondo produces files for external processing; it does not execute bank payments. Finance managers can explicitly email a stored payroll file to the configured payroll recipient for external Nmbrs processing.
 
 ## Configuration and access
 
@@ -28,7 +28,7 @@ Open months use the current agreements, including removed or shortened periods. 
 
 ## Registration and calculation
 
-A registration records source identity, date, opponent, home/away, category, numeric home and away scores, selection, reason and `draft`/`completed` phase. Selection statuses are `basis`, `bank`, `not_selected`, `injured`, `suspended` and `other_team`; blank means unknown. Guest players use existing visible published people and follow the registered match team's scheme.
+A registration records source identity, date, opponent, home/away, category, numeric home and away scores, selection, reason and `draft`/`completed` phase. Selection statuses are `basis`, `bank`, `not_selected`, `injured`, `suspended` and `other_team`; blank means unknown. Player lookup uses `GET /teams/{team_id}/players` within the compensation API: without `search` it returns current team players; a name fragment of 3–100 characters searches active players across published teams, returning at most 20 `{ id, name }` identities. Leading hyphens are rejected. This grants no profile or contact access. Without general person access, selection writes accept only current team players, or active players from another team marked `guest: true`; former members and staff-only roles are excluded. Guest players follow the registered match team's scheme.
 
 Completion requires a played date inside July 2026–June 2027, scores and a nonempty selection with every status known. An explanation is required when there are not exactly eleven starters, when correcting an already completed registration, and for `manual:` source identities. Duplicate people and duplicate team/source-match registrations are rejected.
 
@@ -73,6 +73,16 @@ AWC 1 direct payments and JO23 download multi-recipient `pain.001.001.09` XML th
 
 Files are stored in private post metadata before being returned, with a SHA-256 hash, route, creation time and actor. Repeat downloads return the stored content and identifiers. Creating or downloading a file does not mark the batch processed. Legacy AWC 1 batches retain their original CSV contract and stored files; the new fields are not inferred into historical batches.
 
+### Email notifications and payroll delivery
+
+Administrators can configure `notification_user` (zero disables notifications), `nmbrs_recipient_name` and `nmbrs_recipient_email`. The notification user must have financial access or administrator rights and a contact email. The payroll recipient needs both a name and a valid email, or both fields empty. These settings are omitted for users who cannot configure the module.
+
+A transition to `completed` sends the configured user a match summary and module link, without player details. Drafts, dry runs, imports and unchanged completed saves send no completion notification. Mail failure returns `notification_failed: true` while preserving the saved registration; the UI warns the registrator.
+
+`POST /batches/{id}/email-payroll` requires a closed, unprocessed AWC 1 payroll batch, financial management, an existing hash-verified export, `confirmed: true`, and `expected_email` matching the server-side recipient. Schema version 2 also requires `route: "payroll"`. It attaches the stored XLSX (legacy CSV for older batches), never a SEPA file. The batch response exposes `payroll_delivery` to managers. Successful transport acceptance records `sent_at` and blocks a second send; a failed send clears its marker for retry. Sending does not record external processing.
+
+For closed batches, managers also receive editable `payment_defaults.debtor_name` and `debtor_iban` from the default manual-payment account. Bank export forms prefill these values; they are not added to the immutable batch snapshot or exposed to finance readers.
+
 ### External processing
 
 Record external processing separately with `kind`, `date` (not in the future) and `reference`. Use `nmbrs` for payroll, `paid` for ordinary bank payments, or `manual_correction` for a bank route containing negative corrections. A second different processing record for the same route is rejected.
@@ -90,6 +100,7 @@ Routes below are relative to `/rondo/v1/match-compensation`, require approved au
 | Method and route | Purpose |
 | --- | --- |
 | `GET /settings`, `POST /settings` | Read scoped configuration / admin replacement of configuration |
+| `GET /teams/{team_id}/players?search=…` | Scoped current-player and guest lookup |
 | `GET /teams/{team_id}/registrations` | Assigned registrator's committed registrations |
 | `POST /registrations` | Create with `team_id`, partial `fields` and `request_id` |
 | `PATCH /registrations/{id}` | Update with `fields`, `expected_version` and `request_id` |
@@ -97,6 +108,7 @@ Routes below are relative to `/rondo/v1/match-compensation`, require approved au
 | `POST /batches` | Close a checked preview using `team_id`, `month`, fingerprint and confirmation |
 | `GET /batches/{id}` | Financial snapshot and export/processing summary |
 | `POST /batches/{id}/exports` | Create or redownload the stored file |
+| `POST /batches/{id}/email-payroll` | Explicit delivery of the stored payroll export |
 | `POST /batches/{id}/processing` | Record external processing |
 | `POST /batches/{id}/corrections` | Open a correction round |
 | `POST /batches/{id}/route-corrections` | Record a confirmed external reversal before changing a processed route or employee number |
