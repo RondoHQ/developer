@@ -59,8 +59,12 @@ Questions have a UUID, ordered answer options, a secret/open flag, a revision UU
 
 Members select an answer and submit it with **Stem uitbrengen**; there is no additional confirmation
 popup. Submission is disabled until an answer is selected and while a request is pending. The
-**Stemmen** dialog guides them through remaining open questions and shows progress. Question details
-refresh every ten seconds, and mutations invalidate the ALV queries.
+**Stemmen** dialog always presents the first unanswered open question and shows received-vote
+progress. **Stem uitbrengen en doorgaan** submits the vote; the final question uses
+**Stem uitbrengen en afronden**. The dialog advances only when refreshed server data confirms the
+vote. Answer choices are disabled during submission. Closing and reopening resumes at the first
+unanswered question. Previous/next controls are available only in the read-only member preview.
+Question details refresh every ten seconds, and mutations invalidate the ALV queries.
 
 Place voting controls in saved WordPress document content with these markers, interpreted by the
 React publication renderer:

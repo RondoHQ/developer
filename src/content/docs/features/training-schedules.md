@@ -16,8 +16,11 @@ schedule creation, editing, copying, activation, deletion, and training settings
 receive this capability automatically and retain access through `manage_options`. Other roles can
 receive **Trainingsschema beheren** through **Instellingen → Beheer → Capabilities**.
 
-Kader users can view the schedule under Teams. A training manager without general kader access
-gets a standalone Trainingsschema navigation item and can open `/settings/training` directly.
+The **Voetbal → Trainingsschema** navigation item is available to kader users, training managers,
+match-affairs users (`can_access_wedstrijdzaken`), canteen managers (`can_approve_iva`) and team
+staff (`is_team_staff`). The current-user response derives `is_team_staff` from a Mijn team entry
+with `can_view_contacts: true`; having a team as a player or parent alone is insufficient.
+Training managers can open `/settings/training` directly.
 The capability itself does not grant general kader access or bypass person age-group restrictions.
 Team and Mijn team pages show training times without a feature toggle.
 
@@ -65,6 +68,19 @@ warnings also appear beside the disabled save button.
 Changes remain local until **Schema opslaan**. Copying, activating, and deleting require a saved version.
 Only an inactive version can be moved to WordPress trash. Identifiers remain unchanged when a version
 is renamed. Editing an active version updates the training times presented to teams when saved.
+
+## Weekly list
+
+At `/trainingsschema`, **Veldbezetting** shows the field board and **Alle trainingen** shows a
+read-only list for the selected calendar week. **Vast weekschema** opens the recurring schedule.
+The list groups blocks by day and start time, showing time range, pitch and pitch part, optional
+block label, and each team's **Gaat door** or **Afgemeld** status. Week navigation, a date picker,
+**Deze week**, and the day selector apply to both dated views.
+
+**Alleen trainingen met afmeldingen** includes blocks with at least one cancelled team. Shared
+blocks retain all their teams, so a partial cancellation still shows which teams will train.
+The list contains no cancellation or editing controls. Match-affairs and canteen access grants
+viewing only; attendance changes still require the existing team-staff or training-manager policy.
 
 ## Team pages and API
 

@@ -625,6 +625,12 @@ receive it automatically and retain access through `manage_options`; other roles
 does not itself grant general kader access or bypass person age-group restrictions. Schedule read
 endpoints remain public and training no longer uses a feature toggle.
 
+Training navigation also accepts `can_access_wedstrijdzaken`, `can_approve_iva` and `is_team_staff`,
+alongside `is_kader` and `can_manage_training`. `is_team_staff` means at least one Mijn team entry
+has `can_view_contacts: true`; `has_my_teams` alone does not qualify. These flags expose the weekly
+field board and read-only **Alle trainingen** list without granting schedule or attendance writes.
+See [Training schedules](/features/training-schedules/#weekly-list).
+
 ## ALV permissions
 
 The [ALV workspace](/features/alv/#access-and-eligibility) separates membership eligibility,
