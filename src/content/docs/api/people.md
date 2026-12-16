@@ -5,6 +5,12 @@ title: "Leden (People) API Documentation"
 
 This document describes how to use the Rondo Club REST API to add and update "leden" (people/contacts).
 
+## Compact reference reads
+
+Use `_fields=id,title.rendered,person_summary` on the standard people collection to request a compact reference. `person_summary` contains permission-filtered `first_name`, `infix`, `last_name` and `thumbnail`; it is opt-in and does not include contact or account fields. Use `include` with at most 100 IDs per request and never send an empty include list. The normal collection still controls which people are readable.
+
+For the directory, `/rondo/v1/people/filtered` accepts `list_columns` to return only fields needed by visible columns. See [Filtered People](/api/rest-api/#filtered-people).
+
 ## Base URL
 
 All endpoints are relative to your WordPress installation:

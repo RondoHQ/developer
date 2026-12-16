@@ -117,6 +117,18 @@ Club navigation places **Commissies** after the Relaties section and before Spon
 
 Sections are grouped before capability filtering. When a parent is hidden, accessible children appear as standalone links instead of joining the preceding section. Desktop and mobile use the same navigation structure, including persisted collapse state. Sections can be collapsed even while their parent or a child is selected; navigation and reloads respect that choice.
 
+## Route and account loading
+
+`src/lazyPages.js` shares page-module loads between navigation intent and rendering. The signed-in initial route starts loading before the React root mounts. Sidebar hover, focus and touch start prepare supported page modules and permission-appropriate queries from `src/api/pageQueries.js`; speculative loading skips the current path and connections with Save-Data enabled. Already loaded modules render directly; failed speculative imports can be retried on navigation.
+
+The signed-in HTML has no-cache headers and embeds `window.__rondoAccount` using the same current-user serializer as `/rondo/v1/user/me`. The API client consumes it once only when its ID matches `rondoConfig.userId`, then falls back to the normal authenticated endpoint. It replaces the former dashboard preload.
+
+The sidebar reads `/dashboard/navigation` rather than the full dashboard. VOG and discipline counters are requested only for visible expanded links; finance badges use compact count endpoints, or reuse the finance dashboard queries while on that page. **Persoonlijk** can collapse when other club navigation is visible; when it is the only group it stays expanded. Collapse state remains in `rondo:sidebar:collapsed`.
+
+Reference selectors use `fetchReferences()` with explicit IDs, batches of at most 100, and selected response fields. Empty/invalid IDs make no collection request. Task person options load only while the picker is open, search with a 200 ms debounce, and paginate 25 people at a time with **Meer leden laden** and retry controls. Selected people are fetched separately by ID. Mijn team starts its private roster request inside the authorized route while its page module loads.
+
+See [Scoped read models and caches](/architecture/read-models/) for backend snapshots, roster indexing and invalidation.
+
 ## Routing
 
 ### Route Structure

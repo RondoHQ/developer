@@ -363,6 +363,18 @@ Get all people who work or worked at a team.
 
 ---
 
+### Navigation counters
+
+**GET** `/rondo/v1/dashboard/navigation`
+
+Approved users receive only `total_people`, `total_teams`, `total_commissies`, `open_todos_count`, `open_feedback_count`, `vog_counts` and `discipline_case_count`. Pass `vog=1` or `discipline=1` to request those optional counters; without the flag or the corresponding capability their value is `null`. The response has `Cache-Control: no-store, private` and contains no lists or personal settings.
+
+### Discipline read models
+
+**GET** `/rondo/v1/discipline-cases` requires `fairplay`. Optional `person_id` and `seizoen` are positive integer IDs. The person filter is applied before pagination, and an inaccessible person returns 403. The result is a flat array containing every matching case, fetched internally in pages of 100 with deterministic date/ID ordering. List rows contain `id`, `fields` and a permission-filtered `discipline_person` summary; person-specific reads omit that summary. The underlying `/wp/v2/discipline-cases` collection remains available; `discipline_person` there is opt-in through `_fields` for Fairplay viewers.
+
+**GET** `/rondo/v1/discipline-cases/uninvoiced-count` requires financial read access and returns `{ "count": 0 }` for billable, uninvoiced cases in the current discipline season (all seasons if unset). Invoiced cases, charging exceptions and non-charged zero-fee cases are excluded. Both routes return private, no-store responses. See [read-model cache boundaries](/architecture/read-models/).
+
 ### Filtered People
 
 **GET** `/rondo/v1/people/filtered`
@@ -374,6 +386,7 @@ Returns paginated people with server-side filtering and sorting for the `/people
 **Useful query params:**
 
 - `page`, `per_page`
+- `list_columns` (comma-separated visible column IDs; projects native fields and compound-column dependencies while retaining field permissions; omit for the full response)
 - `orderby`, `order`
 - `birth_year_from`, `birth_year_to`
 - `birth_month` (1-12, filters people by birthday month)
@@ -386,6 +399,8 @@ Returns paginated people with server-side filtering and sorting for the `/people
 - `include_former` (`1` to include former members)
 - `lid_tot_future` (`1` to show members with a future `lid-tot` date)
 - `spelend_lid` (`1` = playing members — `spelactiviteit` set and not `-`; `0` = non-playing members)
+
+When `list_columns` includes `team` without explicitly requesting `work_history`, the response resolves `team_id` from the primary team or first current history team and omits the history payload. `characteristics` is calculated when requested; `type_lid` alone retains the sponsor characteristic. The frontend waits for saved column preferences before requesting rows. See [scoped read models](/architecture/read-models/) for page-cache eligibility.
 
 **Response:**
 ```json
@@ -502,6 +517,8 @@ Get information about the currently logged in user.
 `feedback_intro_seen` is `false` until the user acknowledges the one-time explanation beside the feedback button.
 
 ---
+
+For Fairplay or financial viewers, `/user/me` also includes `current_discipline_season_id`. A present `null` means no current season is configured; older servers may omit the field, in which case the frontend falls back to `/current-season`.
 
 ### Parent-child Account Switcher
 
@@ -1117,8 +1134,18 @@ List invoices with optional filters. Fully paid invoices include `paid_at` as an
 | `person_id` | int | 0 | Filter by person |
 | `type` | string | (all) | Filter by type: `membership`, `discipline` |
 | `payment_plan` | string | (all) | Filter by plan: `full`, `quarterly_3`, `monthly_8` |
+| `view` | string | Full list | `table`, `contribution` or `dashboard` compact read model |
+| `table_status` | string | (all) | For `view=table`: stored status or `unpaid` (excludes paid/cancelled) |
 
 ---
+
+Compact invoice views require the same `financieel_read` permission as the full list:
+
+- `view=table` returns table rows for the selected stored status, omitting customer email/address and payment details. Other table filters, sorting and CSV export use those returned rows. The UI defaults to `table_status=unpaid`; switching status clears selections.
+- `view=contribution` returns linked membership/discipline amounts as `person: { id, name }`, `invoice_type` and `total_amount`, across the otherwise selected invoices. It does not implicitly restrict the season.
+- `view=dashboard` returns only `byStatus` counts for draft/sent/overdue and `amountByStatus` for sent/overdue.
+
+**GET** `/rondo/v1/invoices/open-count` returns `{ "count": 0 }` for stored sent/overdue invoices after the normal overdue check. It requires `financieel_read` and formats no invoice details.
 
 **GET** `/rondo/v1/invoices/{id}`
 
@@ -1295,7 +1322,7 @@ Public webhook endpoint called by Mollie when payment status changes. No authent
 
 ### Fee List Invoice Enrichment
 
-The `GET /rondo/v1/fees` endpoint enriches each member's fee data with invoice information when invoices exist:
+The default `GET /rondo/v1/fees` response enriches each member's fee data with invoice information when invoices exist. Compact views described in [Membership fees](/features/membership-fees/#compact-finance-reads) have separate contracts:
 
 ```json
 {

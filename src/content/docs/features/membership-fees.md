@@ -3,6 +3,22 @@ title: "Membership Fees System"
 ---
 
 
+## Compact finance reads
+
+All these read routes require `financieel_read` (also implied by `financieel`):
+
+| Request | Response |
+| --- | --- |
+| `GET /rondo/v1/fees/paying-count` | `{ "count": 0 }`, counting positive current-season fees with a category; forecast parameters do not change its season |
+| `GET /rondo/v1/fees?view=contribution` | Compact member rows with names, category, discounts, pro-rata amounts and Nikki totals/balances; no invoice enrichment |
+| `GET /rondo/v1/fees?view=dashboard` | `summary`, `paying_count`, `billing_method`, `uninvoiced`, `received` and `outstanding`; no member list |
+
+The dashboard shares the compact fee calculation and summary instead of calculating a second overview. `uninvoiced` counts positive fees without Nikki totals and without a current-season membership invoice, including draft/cancelled invoice presence. Nikki received/outstanding amounts are clamped to non-negative amounts and rounded to two decimals. The contribution table fetches linked membership/discipline invoice amounts separately using `invoices?view=contribution`, including invoice-only people. Zero-fee categorized members remain in the table and summary, while the paying count excludes them.
+
+Standalone `GET /rondo/v1/fees/summary` reads distinct published people with saved records for the requested season, validates former-member membership intervals and stale calculations, and does not add people without a saved season record. Forecast behavior remains separate. Badge and compact reads retain normal category, discount, former-member and overnight role-expiry checks; [scoped caches](/architecture/read-models/) are temporary derived data.
+
+Bulk invoice polling refreshes fee/invoice queries and invoice badges once on a live `running` → `done` transition. An old completed job does not repeatedly invalidate dashboard data.
+
 ## Overview
 
 The membership fees system manages per-season contribution settings for club members. It supports:

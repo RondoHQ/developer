@@ -31,6 +31,10 @@ The default block order is birthdays, anniversaries, personal tasks, membership,
 
 **De club in cijfers** uses only visible board blocks and finite counts from the permission-filtered workspace response. It shows playing association members, season arrivals, open volunteer places and missing/expired VOG totals when available. Hiding a block hides its summary count too; missing values are not displayed as zero.
 
+### Aggregate refresh
+
+Board membership and VOG counts use viewer-scoped five-minute object-cache entries. With a persistent object cache, login and workspace requests schedule one-off `rondo_refresh_board_counts` events; these recheck current permissions and refresh only aggregates. Tasks and personal data remain live. Membership-anniversary candidates skip volunteer-history calculations for this block. See [Scoped read models and caches](/architecture/read-models/) for invalidation and scope.
+
 ### Layout and branding
 
 The sidebar, top bar and mobile drawer on every page using `Layout` share local Figtree fonts, Rondo logo assets and light/dark colors in `app-shell-brand.css`. Dashboard content styling remains scoped to the role dashboard at `/` through `dashboard-brand.css`, excluding `?overzicht=club`.

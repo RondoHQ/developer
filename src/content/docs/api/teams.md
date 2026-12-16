@@ -9,6 +9,10 @@ This document describes how to use the Rondo Club REST API to manage teams (orga
 
 The Teams screen sorts the displayed, decoded names using Dutch natural sorting in both directions: JO7-1, JO7-2, JO7-10, JO10-1. This is client-side display ordering; REST collection ordering is unchanged. The team list and volunteer statistics share the activity-to-playing-day label formatter.
 
+## Roster count implementation
+
+Team and committee counts use a derived per-person roster index and short-lived scoped caches. Work history remains authoritative, expired roles are evaluated against the current day, and a person with both player and staff roles counts once as a player. Missing entries read through and are filled asynchronously; no manual backfill is required for correct reads. See [roster indexing and invalidation](/architecture/read-models/#derived-roster-index).
+
 ## Base URL
 
 All endpoints are relative to your WordPress installation:
