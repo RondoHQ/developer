@@ -172,6 +172,10 @@ Below the obligation summary, the card lists every active future shift in chrono
 most the two most recent shifts whose start time has passed. Cancelled future shifts are omitted;
 cancelled historical shifts remain visible with their status.
 
+The profile reader accepts integer and legacy string assignment IDs, verifies exact membership after candidate lookup, skips incomplete shifts and stops formatting past entries after the two most recent valid assignments. Calendar reads retain their full history. A missing shift status is treated as `open`.
+
+For an active published youth member with linked parents, the family lookup narrows candidates by one parent and then requires the exact complete parent set. One-way child-to-parent links are supported; former members and children with a different co-parent do not join that unit. This avoids rebuilding club-wide eligibility for the profile. Address fallback and orphan groups still use the club-wide view.
+
 The compact card shows exemption or completed/required progress and the next upcoming shift. The duty breakdown, remaining upcoming shifts and nonempty recent history are behind **Details**. Each obligation includes `completed_count`, calculated by `VolunteerObligationCalculator::decorate_units()` so completed family shifts are attributed consistently.
 
 The card uses `GET /rondo/v1/people/{person_id}/shifts`. Its permission callback delegates to the

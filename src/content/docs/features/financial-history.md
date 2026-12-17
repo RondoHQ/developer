@@ -25,6 +25,12 @@ Historical views show recorded contribution amounts and payments, with a stored 
 
 Available seasons come from the current season, Nikki year keys, stored fee snapshots and assigned invoices. Summaries include `id`, `invoice_number`, `invoice_type`, `invoice_kind`, nullable `season`, `status`, `total_amount`, the first line's `description`, `source_invoice_id`, `credit_reason`, and `reminder_count`. Draft, sent, paid, overdue and cancelled invoices are listed.
 
+## Combined profile read
+
+`GET /rondo/v1/fees/person/{id}/history?view=profile` returns `{ history, fee }` with `Cache-Control: private, no-store`, under the same finance and person permissions. `history` retains the response above for the requested `season`; `fee` uses the existing person-fee calculation for the **current** season, even when historical invoices were requested. Omitting `view=profile` preserves the history-only response and its read-only behavior.
+
+`preloadPersonFinance()` shares this transport between separate history and fee query keys. Invoice mutations, fee recalculation and season selection can therefore invalidate their existing caches independently. On an authorized direct profile load without `financeSeason`, the same combined response can be embedded in the private HTML and seed those keys; historical season selections fall back to REST.
+
 ## Contribution source and season assignment
 
 Issued normal membership invoices take precedence over Nikki. Drafts, cancelled invoices and credit notes do not enter contribution totals, although they remain visible in the list. Fully paid invoices count their recorded principal; otherwise only installments marked `betaald` count, using their base amounts without administration fees and capped at the invoice total. Credit notes are shown separately and do not reduce these totals.

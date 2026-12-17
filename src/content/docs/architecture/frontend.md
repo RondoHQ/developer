@@ -129,6 +129,16 @@ Reference selectors use `fetchReferences()` with explicit IDs, batches of at mos
 
 See [Scoped read models and caches](/architecture/read-models/) for backend snapshots, roster indexing and invalidation.
 
+### Direct person-profile startup
+
+On a signed-in direct visit to `/people/{id}`, WordPress emits `modulepreload` links for the app entry, profile module and their static dependencies. Dynamic dialogs remain lazy; the profile task dialog and its rich text editor load when opened. Vite groups stable packages in `vendor` and app/shared profile helpers in `shell`.
+
+For a kader account, `rondo_profile_snapshot()` uses WordPress's REST preloader with the current user's permissions. Only a successful person response with canonical `fields` allows secondary shift and finance reads. The HTML embeds these results in `window.__rondoProfile`; finance requires `can_access_financieel` and is omitted when `financeSeason` is present. The client checks the account and person IDs before seeding the normal detail, shifts, history and fee query keys, then deletes the profile global. Numeric JSON account IDs match WordPress's localized string IDs through `matchesAccount()`. Missing data, client-side navigation and selected financial seasons use the normal API; fresh seeded keys avoid duplicate requests.
+
+Person details, shifts and permitted finance reads start in parallel on navigation. Profile person reads (`profile_references=1`), shift reads, fee reads and finance history have a four-second transport timeout, allowing the existing single query retry. A separate six-second watchdog reloads a stalled direct profile import once per history entry. Module readiness, user interaction or leaving the page cancels it; changed URLs, hidden/offline tabs and an already retried entry prevent a reload.
+
+The initial profile uses compact work/relative references and a task-only timeline summary. Full timeline entries and participant references load when **Tijdlijn** opens; invoice links load on **Tuchtzaken**, and relationship types load when their editor opens. The financial card renders only with finance access. See the [People API](/api/people/#profile-references-and-timeline-summary) and [financial history](/features/financial-history/#combined-profile-read) for response contracts.
+
 ## Routing
 
 ### Route Structure

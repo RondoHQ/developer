@@ -579,6 +579,21 @@ X-WP-Nonce: {nonce}
 
 ---
 
+## Profile references and timeline summary
+
+`GET /wp/v2/people/{id}?profile_references=1` adds two compact arrays when the single-person GET response includes canonical `fields`:
+
+| Field | Contents |
+| --- | --- |
+| `work_entities` | Unique published, accessible teams/committees from `work_history`: `id`, `type`, `name`, nullable `logo`. Legacy untyped references are resolved too. |
+| `profile_relatives` | Linked people within the caller's normal collection scope: `id`, `birth_year`, `is_deceased`. Reads are batched in groups of at most 100. |
+
+These arrays omit full entity/person fields and do not bypass access checks. Without the parameter they are absent. The profile uses relative birth years for oldest-first ordering and deceased markers without fetching full related records.
+
+`GET /rondo/v1/people/{id}/timeline?view=profile` returns `{ count, todos }` instead of the full timeline array. `count` includes visible notes, activities, logged email and accessible tasks; `todos` contains only the task entries, newest first. Notes retain their capability and visibility rules, and tasks retain author/assignee access. Omitting `view=profile` keeps the full timeline contract. The frontend fetches that full timeline when its tab opens and retains its query subscription afterwards so edits still refresh tasks.
+
+---
+
 ## List People
 
 **Request:**
