@@ -275,7 +275,8 @@ The in-app scanner (`/lidpas-scanner`) uses a layered detection strategy:
 
 - `BarcodeDetector` when available
 - `jsQR` frame-decoding fallback when `BarcodeDetector` is not supported
-- Sponsor scans show `Bedrijf: {company_name}` instead of a KNVB ID
+- A USB/Bluetooth handscanner can submit complete keyboard lines ending in Enter
+- Sponsor results show the company as the relevant pass detail
 
 Only administrators and users with the `toegangscontrole` capability can call
 the verification endpoint. Every scan is checked online against the current
@@ -294,10 +295,7 @@ after kickoff. One active match is selected automatically. When several are
 active, the operator selects once and the browser remembers that choice for the
 same local date. A manual fallback shows selectable home fixtures for today.
 
-The camera remains available without a selected fixture. In that mode the
-scanner still verifies current membership, pass entitlement, and pass version,
-but it does not create an admission or change match statistics. Match totals
-are shown below scan results at the end of the page.
+The separate **Alleen pas controleren** mode works without a selected fixture. It verifies current membership, pass entitlement and pass version, but does not create an admission or change match statistics. **Wedstrijd** requires a selected match; **Evenement** selects an assigned ticket station. Verification without a match shows an informational result rather than a counted admission. Match totals are polled independently of scan decisions.
 
 Selecting a fixture creates or updates a private `rondo_access_event` snapshot.
 Every accepted QR scan creates at most one private `rondo_admission` for that
@@ -317,7 +315,7 @@ The daily cleanup removes those four identifying fields together with the
 duplicate-detection lock. The event, `guest` pass type and aggregate count
 remain; regular member admissions continue to contain no attendee identity.
 
-Ticket sales and payment flows are not part of this implementation.
+Event tickets use the separate [ticket sales](/features/ticket-sales/) workflow and assigned entrance/locker stations in the same Rondo Scanner.
 
 ### Access statistics on desktop and mobile
 
@@ -332,3 +330,11 @@ The page also links to the scanner, including on desktop.
 ## Club-branded role labels
 
 Sponsor card titles in both Wallet generators follow Clubnaam, independently of the configured issuer name: `Sponsor {club name}` and `Businessclub {club name}`. The household UI and admission breakdown share those labels; stored pass/role keys remain `awc_sponsor` and `businessclub`. See [Club branding](/features/club-branding/#sponsor-and-membership-pass-labels).
+
+## Continuous scanner operation
+
+`ScannerPanel` opens a full-screen service view with camera or handscanner input, explicit pause/resume and a test mode that creates no registration. A held camera QR is suppressed until it disappears or changes; interrupted, edited and oversized keyboard lines are rejected. Only one request runs at a time: an overlapping second code must be presented again.
+
+Green means a new counted admission; blue indicates verification-only or recovery of an earlier approval, amber a duplicate and red a rejection. Network uncertainty blocks the next scan and offers **Controleer dezelfde poging**. Never grant a second admission or key for a recovered result. Backgrounding, lost keyboard focus or offline status pauses the service; resume rechecks the operator session and selected match/station. Sound, optional vibration and wake-lock support supplement the visible result. Ticket recovery survives a tab reload using a receipt without storing the QR; see [ticket recovery](/features/ticket-sales/#rest-contract).
+
+Member admission records additionally keep a private operator/request receipt for retry recovery. The 30-day fingerprint cleanup removes that receipt with the duplicate lock; aggregate counts remain.

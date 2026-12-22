@@ -566,6 +566,10 @@ Use `bin/load-test-fixtures.php` through `wp eval-file` to seed, reset, verify, 
 
 Because demo and production share a server, run 5, 25, and 50 virtual-user steps separately. Run 100 only after production remains stable. Full commands and stop criteria are documented in `tests/load/README.md` in the theme repository.
 
+## Deferred rich-text editor
+
+`LazyRichTextEditor` wraps the editor in `React.lazy` and `Suspense`. Settings, invoice drafts, newsletters, tasks, meetings and timeline modals load the editor library when an editor is rendered. The fallback keeps the requested minimum height while the shared editor chunk loads.
+
 ## Related Documentation
 
 - [REST API](./rest-api.md) - Backend API reference

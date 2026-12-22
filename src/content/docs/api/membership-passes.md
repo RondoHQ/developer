@@ -222,10 +222,11 @@ anonymous statistics.
 { "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." }
 ```
 
-The response extends the regular verification response with `admission` and
-`stats`. `admission.counted` is true only for the first accepted scan of that
+The response extends the regular verification response with `admission`. Legacy requests without `request` also receive inline `stats`. `admission.counted` is true only for the first accepted scan of that
 person at this event. A repeat returns `duplicate: true` without increasing the
 total.
+
+Continuous scanners send an optional UUID-v4 `request` with the token. Reusing the same operator/request on the same admission returns `recovered: true` with `counted: false`; another request or operator receives a normal duplicate. Totals are polled separately. The scan path rechecks the selected match against the cached Sportlink feed without a remote refresh; a closed match returns 409 (`rondo_access_match_closed`). Malformed request IDs return 400.
 
 ### Read live statistics
 

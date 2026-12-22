@@ -638,3 +638,7 @@ voting management, original page editing/approval/publication, and secretary acc
 The `rondo_alv_manage`, `rondo_alv_edit`, `rondo_alv_approve`, `rondo_alv_publish`, and
 `rondo_alv_secretary` section capabilities do not grant general person access.
 WordPress whole-tree publication and draft previews require `manage_options`.
+
+## Event sales and scanner permissions
+
+[Ticket sales](/features/ticket-sales/#door-sales-access-and-refunds) add `evenementenbeheer` for configuration/free tickets and `evenementenkassa` for assigned tills. `toegangscontrole` is additionally scoped to the session's entrance/locker assignments and active time window. Administrators bypass assignments. Restricted Entree accounts remain scanner-only, including station recovery/counts; event management, tills, purchases and financial actions stay outside their REST allowlist. Paid-ticket revocation, session cancellation and reimbursement require financial write permission.

@@ -268,7 +268,7 @@ Tracks financial invoices for membership fees or discipline case charges. Introd
 
 | Field | Key | Type | Description |
 |-------|-----|------|-------------|
-| Factuurtype | `invoice_type` | select | Type: `membership`, `discipline`, `tournament` or `manual` |
+| Factuurtype | `invoice_type` | select | Type: `membership`, `discipline`, `tournament`, `ticket` or `manual` |
 | Factuurnummer | `invoice_number` | text | Generated invoice number (C prefix for contributie) |
 | Persoon | `person` | post_object | Link to Person post |
 | Status | `status` | select | Invoice status |
@@ -488,6 +488,10 @@ All data is subject to row-level access control:
 For details, see [Access Control](./access-control.md).
 
 ---
+
+## Event tickets
+
+The private `rondo_ticket_event` and `rondo_ticket_order` post types store the [event and ticket system](/features/ticket-sales/). Events contain native session/coupon repeaters; orders use the event as `post_parent` and store immutable purchased lines, buyer/account snapshots, payment/mail states, invoice reference and retention hold. Private metadata holds delivery secrets, individual-use receipts, reversals and aggregate archive markers. These records are exposed through domain-specific ticket routes rather than generic WordPress REST post endpoints.
 
 ## Related Documentation
 

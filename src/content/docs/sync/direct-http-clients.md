@@ -39,8 +39,8 @@ Playwright's `data/sportlink-storage-state.json`.
 | `SPORTLINK_IDP` | `https://idm.sportlink.com` |
 | `SPORTLINK_REALM` | `sportlink` |
 | `SPORTLINK_CLIENT_ID` | `sportlink-club-web` |
-| `SPORTLINK_REDIRECT_URI` | `https://club.sportlink.com/` |
-| `SPORTLINK_API_BASE` | `https://club.sportlink.com/navajo/entity/common/clubweb` |
+| `SPORTLINK_REDIRECT_URI` | `https://clubweb.sportlink.com/` |
+| `SPORTLINK_API_BASE` | `https://clubweb.sportlink.com/navajo/entity/common/clubweb` |
 | `SPORTLINK_TOKEN_CACHE` | `data/sportlink-tokens.json` under the working directory |
 
 `call(endpoint, { params, body, method, union })` defaults to GET, or POST when

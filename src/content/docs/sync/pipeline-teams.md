@@ -139,7 +139,7 @@ Before mapping, `lib/team-membership-periods.js` interprets an empty `RelationEn
 
 Sportlink's `Status: INACTIVE` takes precedence over an empty `RelationEnd`: the importer writes `is_current: false` and preserves the unknown end date. A status-only change is reconciled in place, retaining the team link and start date. Rondo excludes explicitly inactive undated roles from current team membership, counts, fee matching and staff views. Replaying the same source does not write again.
 
-A missing membership panel, failed request, or malformed Sportlink response is an error, never an authoritative empty history. If an unmatched Rondo role cannot be found in verified Sportlink history, the sync preserves it and reports it for review. It never invents a termination date from absence alone. Committee roles and external history are outside this audit. Once an official end date is reconciled, the next run skips the unchanged member again. The audit runs as part of the weekly teams pipeline and every standalone history run.
+A missing membership panel, failed request, or malformed Sportlink response is an error, never an authoritative empty history. If an unmatched Rondo role cannot be found in verified Sportlink history, the sync preserves it and reports it for review. It never invents a termination date from absence alone. Committee roles remain outside this audit. Dated, open external player rows and duplicate current player/team/role rows also trigger a fresh detail check even when the roster signature is unchanged. Once an official end date is reconciled, the next run skips the unchanged member again. The audit runs as part of the weekly teams pipeline and every standalone history run.
 
 Source eligibility requires both KNVB/Rondo IDs, a nonempty payload (`data_json != '{}'`) and no `retired_into_knvb_id`. Obsolete/retired mappings remain stored for recovery but are not fetched or audited against an active survivor; `--force` does not bypass this rule. Quarantine reasons and last-successful signatures are retained. A missing person restored by a fresh source import becomes eligible again.
 
@@ -212,3 +212,9 @@ The ACF `work_history` is a repeater field on person posts:
 | `lib/rondo-club-db.js` | SQLite operations |
 | `lib/rondo-club-client.js` | Rondo Club HTTP client |
 | `lib/sportlink-login.js` | Sportlink authentication |
+
+## Player-history cleanup safeguards
+
+`lib/player-history-cleanup.js` reconciles stale external player labels only against exact Sportlink display labels (including playing day and season), role and start date. A name alone never identifies a retired team. Ambiguous source mappings remain unchanged. An external fallback for a disappeared club ID is suppressed only when the exact ended linked period already exists.
+
+Duplicate plain open player rows collapse only when a single dated current source stint is represented. Distinct periods, descriptions, explicit external rows, other roles and namesake teams are preserved. Quick roster reconciliation prefers the matching role on a team before a saved repeater index, so a player/coach combination does not select the wrong row after reordering. Both quick and detailed history writes abort when the existing Rondo `work_history` cannot be read as an array. `test/player-history-cleanup.test.js` covers these boundaries and replay stability.

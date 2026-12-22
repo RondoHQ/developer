@@ -38,3 +38,9 @@ With a persistent object cache, board login schedules a one-off aggregate refres
 ## Regression coverage
 
 The source tests include `NativeFieldStorageTest`, `DynamicFieldsStoreTest`, `InactiveWorkHistoryTest`, `MyTeamTest`, `BoardDashboardTest`, `SidebarCountsTest`, `DisciplineListTest` and directory contract tests. They cover metadata filters, edits, role expiry without writes, permission revocation, complete pagination, compact payloads and financial totals. Frontend tests cover bounded reference batches and refreshing only on a running-to-done bulk invoice transition.
+
+## Related-record batches and ticket totals
+
+Shift serializers use `ShiftAssignments::prime_related()` to batch-load duty types and assignees; statistics can request post records without person metadata. Finance, sponsor and role views prime related posts before serialization. Tournament assignment options read compact current positions and former-member flags first, then resolve accounts and contact fields only for eligible staff. Stored tournament assignment rows can be checked without resolving contact details. `WorkHistory::POSITION_COLUMNS` shares the current-role column selection with VOG checks.
+
+Ticket inventory and station counts share the `rondo_ticket_totals` object-cache group, salted by WordPress's posts generation and stored for one hour. Inventory locking refreshes that generation before stock checks. Station responses expose only entrance or locker totals. `MetadataPrimingPerformanceTest` covers bounded cold-query counts for exemptions, admissions, invoice statistics and tournament staff; see [ticket sales](/features/ticket-sales/) for the inventory contract.

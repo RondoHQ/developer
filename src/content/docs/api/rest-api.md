@@ -11,6 +11,10 @@ This document describes all REST API endpoints available in Rondo Club, includin
 See [ALV voting and member publications](/features/alv/#rest-contract) for actions, eligibility,
 version checks, document snapshots and protected PDFs.
 
+## Events and ticket sales
+
+See [Events and Ticket Sales](/features/ticket-sales/#rest-contract) for event management, public checkout, cashier operations, station scans/recovery, refunds and account-scoped purchases.
+
 ## Authentication
 
 Authenticated application routes use a WordPress session with REST nonce. Routes explicitly documented as public have separate access rules.

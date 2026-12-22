@@ -7,6 +7,8 @@ title: "Payment System"
 
 The payment system handles online payment collection for invoices. It supports two payment providers — **Mollie** (primary) and **Rabobank** (betaalverzoeken) — and includes a public-facing payment page where members can view their invoice and select a payment plan without logging in.
 
+Event [ticket sales](/features/ticket-sales/) use a separate order/settlement workflow and snapshot an explicitly selected Mollie account. Successful paid sales create `ticket` invoices; free tickets do not create invoices.
+
 ## Mollie Integration
 
 ### Mollie Accounts in Finance Settings

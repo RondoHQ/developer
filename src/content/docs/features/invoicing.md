@@ -5,7 +5,7 @@ title: "Invoicing System"
 
 ## Overview
 
-The invoicing system manages the full lifecycle of club invoices — from creation through PDF generation, email delivery, and payment tracking. It supports discipline invoices, membership invoices, tournament invoices, and manual invoices.
+The invoicing system manages the full lifecycle of club invoices — from creation through PDF generation, email delivery, and payment tracking. It supports discipline invoices, membership invoices, tournament invoices, event ticket invoices, and manual invoices.
 
 Tournament invoices are created by a confirmed tournament entry, use the `O` number prefix, and
 store `_tournament_entry_id` as their immutable domain link. They use the dedicated default Mollie
@@ -38,7 +38,7 @@ Each invoice stores the following fields:
 - **`invoice_number`** — Unique formatted number (e.g. `F2025-042` or `C2025-001`)
 - **`person`** — Relationship to the `person` post type
 - **`status`** — ACF status mirror (`draft`, `sent`, `paid`, `overdue`)
-- **`invoice_type`** — Either `discipline` or `membership`
+- **`invoice_type`** — `discipline`, `membership`, `manual`, `tournament` or `ticket`
 - **`total_amount`** — Decimal total
 - **`line_items`** — Repeater field with sub-fields:
   - `discipline_case` — Optional relationship to a discipline case
@@ -303,7 +303,7 @@ Former members are eligible only when valid `lid_sinds` and `lid_tot` dates prov
 
 All endpoints are under `rondo/v1/invoices`. Reads (list, single, PDF, QR, invoiced-cases) require `financieel_read`; every write requires `financieel`.
 
-The separate payment statistics page requests `GET /invoices/statistics`. This read-only endpoint accepts an optional `invoice_type` filter (`membership`, `discipline`, or `manual`) and returns the amount and number of recorded payments in rolling 7- and 30-day windows, plus the average number of calendar days between `sent_date` and full payment for invoices paid in the last 30 days. It also returns zero-filled daily income for the last 30 calendar days and monthly income for the last 12 calendar months. Mollie installments count as separate receipts including their administration fee; a manual paid mark counts only the remaining invoice principal so earlier installments are not counted twice. Credit invoices and invoices without a reliable payment timestamp are excluded from income and lead-time calculations. The response also counts unique people on current-season membership invoices with a 3- or 8-installment plan; draft and cancelled invoices are excluded. The current-season distributions follow the optional invoice type filter: `invoice_payment_status` separates fully paid, installment, and open invoices, while `invoice_amount_status` compares collected principal with total principal without installment administration fees. Membership invoices use their explicit sports season; other invoice types use the sports season containing their sent date. The legacy membership-only distribution fields remain available for existing clients.
+The separate payment statistics page requests `GET /invoices/statistics`. This read-only endpoint accepts an optional `invoice_type` filter (`membership`, `discipline`, `manual`, `tournament` or `ticket`) and returns the amount and number of recorded payments in rolling 7- and 30-day windows, plus the average number of calendar days between `sent_date` and full payment for invoices paid in the last 30 days. It also returns zero-filled daily income for the last 30 calendar days and monthly income for the last 12 calendar months. Mollie installments count as separate receipts including their administration fee; a manual paid mark counts only the remaining invoice principal so earlier installments are not counted twice. Credit invoices and invoices without a reliable payment timestamp are excluded from income and lead-time calculations. The response also counts unique people on current-season membership invoices with a 3- or 8-installment plan; draft and cancelled invoices are excluded. The current-season distributions follow the optional invoice type filter: `invoice_payment_status` separates fully paid, installment, and open invoices, while `invoice_amount_status` compares collected principal with total principal without installment administration fees. Membership invoices use their explicit sports season; other invoice types use the sports season containing their sent date. The legacy membership-only distribution fields remain available for existing clients.
 
 ### Key Endpoints
 
@@ -333,6 +333,10 @@ The `send` endpoint orchestrates the full sending pipeline:
 5. Send email via `InvoiceEmailSender`
 6. Transition post status to `rondo_sent`
 7. Set `sent_date` and calculate `due_date`
+
+## Event ticket invoices
+
+Paid [ticket orders](/features/ticket-sales/) create one paid invoice with `invoice_type: ticket`, a `YYYYK` prefix followed by at least three sequence digits, and the snapshotted order account/customer/lines. Ticket invoices also appear in invoice lists and payment-statistics type filters. Free tickets have no invoice. Ticket refunds use their order reversal records and provider/manual confirmation workflow.
 
 ## Related Documentation
 
