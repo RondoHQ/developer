@@ -92,6 +92,8 @@ All users share:
 
 When a todo is assigned or reassigned to a user, that assignee receives an email notification automatically.
 
+Ordinary members can assign only to themselves or leave a task unassigned; staff can assign other accounts. Todo and timeline responses include only related people the viewer may see, and assignee summaries omit email. Saving a task preserves already linked people hidden from that viewer. See [Todo visibility](/features/access-control/#todo-visibility-rule).
+
 - Subject format: `[Rondo] Nieuwe taak: {todo title}`
 - Body includes:
   - The assigning user's display name

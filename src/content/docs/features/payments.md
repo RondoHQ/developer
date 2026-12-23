@@ -53,12 +53,22 @@ Creates **payment links** (not regular payments) via `POST /v2/payment-links`. P
 **Flow:**
 
 1. Validate invoice exists
-2. **Idempotency check** — If `_mollie_payment_link_id` and `payment_link` are already stored, return existing URL
+2. **Idempotency check** — Reuse the stored URL only while its amount and Mollie account still match; otherwise archive and replace the old link
 3. Read the snapshotted invoice account and load that account's API key
 4. Build payload with amount, description (`Factuur {number}`), and redirect URL
 5. Conditionally add `webhookUrl` — omitted on `localhost` and `.local` environments
 6. Call Mollie Payment Links API
-7. Store checkout URL in `payment_link` ACF field and payment link ID in `_mollie_payment_link_id` meta
+7. Store the checkout URL in the native `payment_link` field, the current ID in `_mollie_payment_link_id`, and a permanent link lookup and terms snapshot
+
+### Payment-link lifecycle
+
+**Class:** `Rondo\Finance\MolliePaymentLinks`
+
+Link creation, plan changes and payment settlement run inside `locked(invoice_id, operation)`. This uses a reentrant, per-invoice filesystem lock shared by PHP workers on the single-host deployment. Failure to acquire it within 15 seconds returns `invoice_busy` (HTTP 409). Workers must share the temporary filesystem.
+
+Every issued link retains `_mollie_pid_{pl_xxx}`: its installment number, or `0` for a direct invoice link. `_mollie_terms_{pl_xxx}` stores the issued amount in cents, account and archive state; `_mollie_settled_{pl_xxx}` records completed processing. Replacing a link preserves its lookup so a late payment remains traceable. Older direct links fall back to `_mollie_payment_link_id`.
+
+`retire_all()` archives open links through Mollie's update request, preserving the required description. It clears current link pointers while retaining historical lookups. Callers changing a plan must stop when archiving cannot be confirmed. `sync_open_links()` checks outstanding links with Mollie before plan changes, link regeneration or reminders, catching payments whose webhook has not arrived.
 
 ### MollieWebhook
 
@@ -66,7 +76,7 @@ Creates **payment links** (not regular payments) via `POST /v2/payment-links`. P
 
 Receives webhook POST events at `POST /wp-json/rondo/v1/mollie/webhook` (public endpoint, no auth required).
 
-**Always returns HTTP 200** to prevent Mollie retry storms, regardless of processing outcome.
+Returns HTTP 200 for handled notifications, unpaid links, missing/unknown IDs and ignored legacy `tr_xxx` IDs. Returns HTTP 503 with `ok: false` when a known payment cannot be checked or applied, allowing Mollie to retry.
 
 #### Lookup Paths
 
@@ -74,24 +84,31 @@ The webhook handler supports payment-link IDs only:
 
 | Path | ID Prefix | Lookup Method | Use Case |
 |------|-----------|---------------|----------|
-| 0a | `pl_xxx` | `_mollie_pid_{pl_xxx}` meta | Installment payment links |
-| 0b | `pl_xxx` | `_mollie_payment_link_id` meta | Discipline / full payment links |
+| 0a | `pl_xxx` | `_mollie_pid_{pl_xxx}` meta | All newly issued links: installment number or `0` for direct payment |
+| 0b | `pl_xxx` | `_mollie_payment_link_id` meta | Older direct payment links |
 
-**Security:** The webhook first finds the invoice, then re-fetches the payment link from Mollie using that invoice's snapshotted account key. It never trusts the POST body alone.
+**Security:** The webhook first finds the invoice, then re-fetches the payment link from its recorded account or the invoice's snapshotted account. If necessary it checks other configured usable accounts. Status and amount come from Mollie, never the POST body.
 
 #### Payment Confirmation Flow
 
-For full payments (Path 0b):
-1. Find invoice by payment link ID or payment ID
-2. Idempotency check — skip if already `rondo_paid`
-3. Transition post status to `rondo_paid`
-4. Update ACF `status` field to `paid`
+After recognizing previously applied links, the paid amount is compared in integer euro cents against the current obligation. The first matching rule applies:
 
-For installment payments (Path 0a):
-1. Find invoice by reverse-lookup meta
-2. Mark specific installment as `betaald`
-3. Check if all installments are now paid → transition to `rondo_paid` if so
-4. If more installments remain → automatically create next installment's Mollie payment link
+| Received payment | Result |
+| --- | --- |
+| A new payment for an already paid invoice or installment | Record `duplicate` for review |
+| Exact installment amount, including administration fee | Mark that installment `betaald`; complete the invoice after the last installment, otherwise prepare the next link |
+| At least the invoice total | Mark the invoice `rondo_paid` and native `status` as `paid`; record `surplus` when extra money was received or an incomplete plan already had paid installments |
+| Different amount or non-EUR currency | Record `amount` for review without settling the obligation |
+
+A repeated notification for the same settled link does not apply the payment again. Older payments are recognized using a stored payment time within five minutes of Mollie's paid time, with the current paid link as fallback when no time exists. After settlement, other payable links for the completed invoice or installment are archived. Tournament invoice settlement also updates the linked entry's payment state.
+
+### Payments requiring review
+
+`_mollie_payment_reviews` retains unmatched payments by link ID, with `amount`, `paid_at` and reason (`amount`, `duplicate` or `surplus`). Invoice detail responses expose outstanding entries as `payment_reviews`. The **Ontvangen betaling controleren** panel explains the reason; automatic invoice reminders and installment emails pause until the review is closed. Provider-read failures also prevent reminders from being sent.
+
+Financial writers use **Markeer als afgehandeld**, calling `POST /rondo/v1/invoices/{id}/close-payment-reviews`. This signs off all outstanding entries with `handled_at` and `handled_by` and returns updated invoice details. It does not issue a refund or apply an unmatched payment; staff must resolve the financial discrepancy separately. Historical entries remain stored.
+
+`MolliePaymentFlowTest` covers amount/currency matching, duplicate notifications, old links, plan switching, provider outages and pausing/resuming email delivery using an in-memory Mollie SDK adapter.
 
 When the webhook reads a paid transaction from a payment link, the Mollie SDK
 can return a payment method as a backed enum. The webhook stores the enum value
@@ -182,10 +199,10 @@ Per-invoice override: installment plans can be disabled for specific invoices vi
 
 1. CSRF validation (submitted token must match URL token)
 2. Validate plan is allowed and enabled for the season
-3. Guard against already-paid invoices or duplicate submissions
-4. Clear any previous installment data (supports plan changes on return visits)
-5. Write installment meta (amounts, admin fees, due dates, statuses)
-6. Create Mollie payment for installment 1 via `InstallmentPaymentService`
+3. Under the invoice lock, reject a plan change after any installment or the invoice has been paid; check outstanding links with Mollie first
+4. Reuse an identical existing schedule; for a different unpaid schedule, archive old links before clearing installment data, preserving historical lookups
+5. Write the new schedule (amounts, admin fees, due dates, statuses) only after old links can be closed
+6. Reuse or create installment 1's Mollie payment link via `InstallmentPaymentService`
 7. Redirect to Mollie checkout
 
 ### Success Page
@@ -197,6 +214,8 @@ After Mollie redirects back with `?betaald=1`, a success page renders with a con
 Finance administrators can adjust the family-discount and entry-discount percentages on sent or overdue membership invoices. The REST endpoint recalculates the discount lines and invoice total and invalidates the existing PDF.
 
 The normal correction flow is blocked once an installment has been paid, a payment request has been sent, or an installment payment link exists. At that point the collected amount and issued payment links must be reconciled together through a bounded administrative correction; changing only the invoice total would leave the payment plan inconsistent.
+
+An allowed correction archives an existing direct Mollie link and clears its outdated QR code. The public plan-selection URL is retained when a token exists; otherwise a subsequent send, reminder or regeneration creates a link for the corrected total.
 
 ## QR Code Generation
 

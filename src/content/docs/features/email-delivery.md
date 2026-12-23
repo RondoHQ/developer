@@ -224,7 +224,9 @@ Behavior:
 - Recipient resolution order:
   - Explicit `recipient` request field
   - Bounce recipient meta on the todo (`_rondo_lettermint_recipient`)
-  - First email in the first related person
+  - First email of the first viewable related person
+- An explicit address must match the todo's recorded bounce recipient or an email address of a viewable linked person; other addresses return HTTP 403 `lettermint_recipient_forbidden`
+- Communication policy checks every linked person, including hidden links; a deceased person blocks verification with HTTP 409 `rondo_deceased_communication_blocked`
 - When that verification email bounces, webhook processing assigns the follow-up todo to the sender and marks the person email inactive
 
 

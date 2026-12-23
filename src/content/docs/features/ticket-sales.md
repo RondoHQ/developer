@@ -10,6 +10,8 @@ Rondo Club sells admission tickets and locker vouchers for configurable events. 
 
 Drafts allow incomplete configuration. Publication requires valid sales timing, location, contact, an active Mollie account and complete session capacity/pricing. `/tickets/{slug}/voorbeeld/` requires event-management permission and disables payment. Updates must supply the current `revision`; stale updates and checkout price/revision mismatches return HTTP 409. Capacity cannot be reduced below existing commitments.
 
+Event managers edit **Voorwaarden bij het bestellen** per event through the `terms` textarea. Checkout displays this plain text below the buyer details; HTML is stripped from saved values and line breaks are retained in storage. Empty text uses `EventCatalog::DEFAULT_TERMS`; omitting the field on an update preserves the existing text. The manager catalogue response includes `default_terms` for the editor. This wording does not change refund rules: session cancellation still refunds that session's amount, including lockers.
+
 Online capacity subtracts guest places and the larger of the door reservation or actual door usage. Door sales can use remaining non-guest capacity; free tickets consume their separate guest allocation. Reserved orders occupy stock until payment reconciliation safely releases it. Inventory changes share a filesystem lock, so production workers must share the same temporary filesystem.
 
 Optional features include:
@@ -44,6 +46,8 @@ Financial write permission is required to revoke paid items, cancel a session or
 Daily `rondo_ticket_cleanup` deletes expired unpaid orders after seven days from payment expiry. Paid-order scan records become aggregate event counts after 30 days from the last session end/scan window; buyer data and delivery secrets are removed after 90 days. `retention_hold` or any unconfirmed reversal prevents cleanup. Financial invoices remain independent of ticket contact-data cleanup.
 
 `rondo_ticket_reconcile`, `rondo_check_ticket_order` and `rondo_ticket_refund` handle asynchronous payment, mail and reimbursement recovery. Management can recheck payment, resend delivery, inspect reversals and apply a retention hold.
+
+Delivery records `_ticket_mail_claimed` when mail enters `sending`. A claim younger than ten minutes prevents concurrent delivery; older claims can be retried by payment checks and scheduled recovery. A stopped mail request therefore does not leave a paid order permanently stuck in `sending`.
 
 ## REST contract
 

@@ -49,7 +49,7 @@ All installment data is stored as flat numbered post meta on the `rondo_invoice`
 | `_installment_N_sent_at` | Timestamp when initial email was sent |
 | `_installment_N_reminder_1_sent_at` | Timestamp when reminder 1 was sent |
 | `_installment_N_reminder_2_sent_at` | Timestamp when reminder 2 was sent |
-| `_mollie_pid_{pl_xxx}` | Reverse-lookup: maps Mollie ID → installment number (for O(1) webhook matching) |
+| `_mollie_pid_{pl_xxx}` | Permanent lookup: installment number, or `0` for a direct invoice link; retained after replacement |
 
 ### Due Date Calculation
 
@@ -67,14 +67,17 @@ Creates Mollie **payment links** (not regular payments) via `POST /v2/payment-li
 
 **`create_payment(invoice_id, installment_number)`:**
 
-1. Read installment meta (amount + admin fee) or fall back to total_amount for full plan
-2. Build description: `Termijn N/M - Factuur {number}` (or just `Factuur {number}` for full)
-3. Create payment link with redirect to `/betaling/{token}?betaald=1`
-4. Store payment link ID, checkout URL, and reverse-lookup meta on the invoice
+1. Acquire the per-invoice lock; reject an already paid invoice or installment with `installment_paid` (HTTP 409)
+2. Read installment amount plus admin fee, falling back to `total_amount` when no installment amount exists
+3. Reuse an existing link for the same amount and account; archive a mismatched link before replacement
+4. Build the description and create a payment link with redirect to `/betaling/{token}?betaald=1` when needed
+5. Store current link/checkout URL and permanent lookup/terms metadata on the invoice
+
+Submitting the same plan twice reuses its schedule and first link. A different plan can replace an unpaid schedule only after Mollie checks and successful link retirement. A payment awaiting its webhook blocks the switch too. See [payment-link lifecycle](/features/payments/#payment-link-lifecycle).
 
 ## Automatic Next-Installment Creation
 
-When the Mollie webhook confirms an installment payment:
+When Mollie confirms a EUR payment matching the installment amount including its admin fee:
 
 1. Mark the installment as `betaald`
 2. Check if **all** installments are now paid → if yes, transition invoice to `rondo_paid`
@@ -117,7 +120,7 @@ Reminder 2 is checked **before** reminder 1 because ≥21 days also satisfies �
 
 **Class:** `Rondo\Finance\InstallmentEmailSender`
 
-Handles three types of installment emails, each creating a **fresh Mollie payment link** before composing:
+Handles three types of installment emails. Each action first checks outstanding links with Mollie, then reuses the installment's matching open link or creates one. Paid installments are not mailed or changed back to `sent`; the initial send only changes `pending` to `sent`. Provider errors and outstanding [payment reviews](/features/payments/#payments-requiring-review) block sending.
 
 ### Email Types
 

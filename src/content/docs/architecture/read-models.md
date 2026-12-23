@@ -30,10 +30,21 @@ Mijn team uses the index to discard expired candidates before reading full profi
 | `rondo_fee_rows` | Same scoped context, compact contribution rows; one minute | Post changes also invalidate Nikki amounts |
 | `rondo_directory_v1` | Viewer, prepared query, selected columns and current field visibility; one minute | Post/taxonomy generations and local day change the salt |
 | `rondo_discipline_v1` | Viewer, capabilities, locale, parameters and charging exemptions; five minutes | Post/taxonomy generations change the key; age-group-scoped viewers bypass this cache |
+| `rondo_person_derived` | Named derived result and explicit context; five minutes | Posts generation, local/UTC day, staff/player/excluded role settings and VOG-exempt committees change the salt |
 
 Directory caching applies only to the common basic columns. Custom fields, contact details, shift progress and metadata-filtered values use the live serializer. Person aggregates also bypass caching when metadata filters are active. Never reuse these caches as authorization decisions.
 
 With a persistent object cache, board login schedules a one-off aggregate refresh after one second; opening the workspace schedules one after four minutes if none is pending. `rondo_refresh_board_counts` checks the user's current board context and capabilities, refreshes membership/VOG aggregates only, and restores the previous current user. Personal tasks, contacts and permissions remain live.
+
+## Shared person-derived results
+
+`Rondo\Core\PersonDerivedCache::remember(name, context, compute)` stores array results in `rondo_person_derived`. Cross-request reuse requires a persistent object cache. Context must include every dependency outside its salt, including viewer identity or the exact authorized IDs when the result depends on access. Authorization is checked on each request; cached calculations never grant visibility.
+
+Volunteer exemption partitioning uses season and eligibility units as context. `VolunteerExemptionResolver::resolve_units()` shares batched exemption results across obligations, shift progress and planner contexts, using each unit's kind, person IDs and trigger IDs. Assignment candidates still require all unit members to be viewable. Role-engagement statistics first query the current viewer's visible people, then cache counts for that exact ID list. Volunteer no-email checks share their derived candidate IDs.
+
+The full fee list, as well as compact views, screens stored fee calculations before loading the required name/Nikki/former-member columns in batches. IVA and no-email lists read selected metadata keys. Relationship-quality checks read relationship columns and birthdate/age-group snapshots instead of priming every person's complete metadata, falling back to regular reads when metadata filters or snapshot failures require it.
+
+`PersonDerivedCacheTest` verifies reuse and invalidation after person metadata, trash and role-setting changes. `RelationshipQualityCheckerTest` compares batched results with the metadata-filter fallback. Existing role-expiry and permission checks still apply to consumers.
 
 ## Regression coverage
 

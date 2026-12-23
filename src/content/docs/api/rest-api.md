@@ -994,9 +994,9 @@ Remove sharing from a user.
 
 **GET** `/rondo/v1/users/search`
 
-Search for users to share with.
+Search accounts for staff workflows or room-reservation presenters. Results exclude the current user and are limited to ten accounts.
 
-**Permission:** Logged in users only
+**Permission:** Logged-in staff (`AccessControl::is_staff()`), or users with access to the rooms feature who are eligible to book or hold a confirmed upcoming reservation. A holder can still find presenters after the role that originally allowed the booking ends.
 
 **Parameters:**
 
@@ -1016,7 +1016,7 @@ Search for users to share with.
 ]
 ```
 
-Note: The current user is automatically excluded from search results.
+The example shows the Kader response. Only Kader can search login/email columns and receive `email`; other permitted users search display names and receive only `id`, `display_name` and `avatar_url`.
 
 ---
 
@@ -1219,7 +1219,13 @@ Optional body field:
 
 **POST** `/rondo/v1/invoices/{id}/regenerate-payment-link`
 
-Regenerate the Mollie payment link for an invoice.
+Check outstanding Mollie links before regeneration; a newly discovered payment returns HTTP 409 `payment_received`. Membership invoices retain their `/betaling/{token}` URL while installment selection remains enabled. A partially paid plan cannot be replaced with a full-amount direct link (`installment_paid`, 409). A completed plan manually reopened as unpaid can receive a new full-amount link. Old direct links are archived and their historical lookups retained.
+
+---
+
+**POST** `/rondo/v1/invoices/{id}/close-payment-reviews`
+
+Sign off all outstanding received-payment reviews. Requires financial write permission (`financieel`); no body is required. Returns the updated invoice detail, with handled entries removed from `payment_reviews`. The stored audit includes handling time and user. This does not refund money or settle an unmatched amount. See [payment reviews](/features/payments/#payments-requiring-review).
 
 ---
 
@@ -1238,6 +1244,8 @@ Reset payment state for an invoice (test/debug mode only).
 **POST** `/rondo/v1/invoices/{id}/toggle-installments`
 
 Enable or disable installments for a specific invoice.
+
+Disabling checks outstanding payments and retires the old plan's links first. Paid installments or a newly discovered payment return HTTP 409 `installment_paid`; failure to close a link returns HTTP 502 `mollie_archive_failed`.
 
 **Body:**
 ```json
@@ -1319,6 +1327,8 @@ Create a membership invoice for a single person.
 Public webhook endpoint called by Mollie when payment status changes. No authentication required — validates via Mollie API callback.
 
 **Permission:** Public (`__return_true`)
+
+Accepts a payment-link `id` (`pl_xxx`); legacy transaction IDs are ignored. Status, currency and amount are re-read from Mollie. HTTP 200 acknowledges handled, unpaid or unknown links; a known payment that cannot be checked or applied returns HTTP 503 with `ok: false` for retry. Amount mismatches are acknowledged and recorded for financial review. See [payment confirmation](/features/payments/#payment-confirmation-flow).
 
 ---
 

@@ -55,6 +55,9 @@ Each invoice stores the following fields:
 Additional metadata stored as raw post meta:
 
 - `_mollie_payment_link_id` — Mollie payment link ID (`pl_xxx`)
+- `_mollie_pid_{pl_xxx}` — Permanent link-to-installment lookup (`0` for direct invoice links)
+- `_mollie_terms_{pl_xxx}` / `_mollie_settled_{pl_xxx}` — Issued amount/account/archive state and processing receipt
+- `_mollie_payment_reviews` — Unmatched received payments and their handling audit trail
 - `_invoice_season` — Season key (e.g. `2025-2026`) for membership invoices
 - `_payment_token` — 64-char hex token for the public payment page
 - `_payment_account_id` — Snapshotted Mollie account ID (or empty for non-Mollie flows)
@@ -66,6 +69,8 @@ Additional metadata stored as raw post meta:
 - `_installment_N_*` — Per-installment meta (see [Installments](/features/installments/))
 
 Invoice list and detail responses expose a canonical `paid_at` timestamp for fully paid invoices. It resolves to the manual paid timestamp, the final paid installment timestamp, or the direct Mollie payment timestamp. The invoice overview offers this value as the optional **Betaald op** column; the detail page always shows it with date and time when available.
+
+Detail responses also expose outstanding `payment_reviews` (`amount`, `paid_at`, `reason`). The invoice shows **Ontvangen betaling controleren** for amount mismatches, duplicates and surplus payments. Automatic reminders and installment mail pause until a financial writer signs off via `POST /invoices/{id}/close-payment-reviews`. Signing off records who handled the entries and when; any refund or financial correction is a separate action. See [Payments requiring review](/features/payments/#payments-requiring-review).
 
 Payment statistics include two current-season contribution charts. The invoice chart separates fully paid invoices, partially paid installment invoices, and invoices with no collected amount. The amount chart compares collected contribution principal with the total invoiced contribution principal; per-installment administration fees are excluded. Drafts, cancelled invoices, and credits are excluded from both distributions.
 
@@ -101,14 +106,9 @@ available and preserve the draft and its schedule.
 
 **Class:** `Rondo\Finance\InvoiceNumbering`
 
-Invoice numbers follow the format `{PREFIX}{YEAR}-{SEQ}` where:
+Invoice numbers use the UTC calendar year, type prefix and a sequence padded to at least three digits (for example `2026F001`). Prefixes are `F` for manual, `T` for discipline, `C` for membership, `O` for tournaments and `K` for ticket sales. `generate_next(type, reserve = true)` finds the highest stored invoice suffix for that year/type and increments it.
 
-- **Discipline invoices:** Prefix `F` (e.g. `F2025-001`)
-- **Membership invoices:** Prefix `C` for "contributie" (e.g. `C2025-001`)
-
-Each prefix maintains an independent sequence counter per calendar year, stored in a WordPress option. The `generate_next()` static method accepts the invoice type and returns the next sequential number.
-
-Numbering is gap-free within each prefix — the counter is incremented atomically.
+Normal generation holds a per-type filesystem lock until the request ends, so the invoice can be saved before another request selects a number. Ticket creation uses its existing inventory lock instead. The next-number preview calls `generate_next(type, false)` and does not reserve a number. Lock acquisition failure is logged and generation continues; this is not a database uniqueness constraint or a guarantee of gap-free numbering.
 
 ## Invoice Types
 

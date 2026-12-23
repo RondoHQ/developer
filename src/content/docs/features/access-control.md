@@ -88,7 +88,15 @@ For post type `rondo_todo`, list and single-item access use this rule:
 - Creator visibility: `post_author = current_user`
 - Assignee visibility: post meta `assigned_user_id = current_user`
 
-This lets a user assign a todo to another user while still keeping the todo visible for themselves.
+The same author/assignee filter applies to todos embedded in a person's timeline; timeline queries explicitly keep WordPress access filters enabled. Only published, viewable people appear in a todo's `persons` payload. Updates preserve existing hidden person links while rejecting newly added out-of-scope people (`todo_person_forbidden`, HTTP 403).
+
+Ordinary members may assign tasks only to themselves or leave them unassigned. Assigning to another user requires `AccessControl::is_staff()`; disallowed assignments return `todo_assignment_forbidden` (HTTP 403). Assignee payloads contain ID, display name and avatar without email.
+
+### Account helper routes
+
+`GET /rondo/v1/users/search` is available to staff, or to eligible room bookers and holders of confirmed upcoming reservations when the rooms feature is accessible. Only Kader searches login/email and receives email addresses; other permitted callers search display names only.
+
+Core `/wp/v2/users` collection and other-account routes require `list_users`. A logged-in user can read their own record, but changing email, password or name/profile identity fields through that route requires `edit_users`. Other users must use Rondo's verified profile flow. See [User Search](/api/rest-api/#user-search).
 
 ### Access Check Methods
 
