@@ -29,10 +29,19 @@ plus `X-Navajo-Entity`, `X-Navajo-Instance` and `X-Navajo-Locale: nl`.
 
 Tokens are reused across processes through `data/sportlink-tokens.json`.
 The client uses the returned expiry times, with defaults of one hour for access
-and six hours for refresh tokens, and a 30-second safety margin. It tries a
-refresh before a new login. Cache writes request mode `0600` and new directories
-`0700`; keep this file private and outside Git. This cache is separate from
-Playwright's `data/sportlink-storage-state.json`.
+and six hours for refresh tokens, and a 30-second safety margin. Concurrent calls
+on one client share pending token acquisition and club-context lookup. Clients
+and scheduled jobs using the same cache coordinate renewal through
+`<cacheFile>.lock`, then re-read the cache after acquiring it so another job's
+fresh tokens can be reused. A usable refresh token is tried before login;
+`invalid_grant` permits a new login, while other refresh failures propagate.
+
+Cache writes use a process-specific temporary file and atomic rename, with mode
+`0600`. The shared `lib/sportlink-lock.js` helper creates directories with mode
+`0700`, waits up to 120 seconds and removes locks older than 180 seconds. Browser
+sessions use the same helper with their separate
+`data/sportlink-storage-state.lock`; their cache remains
+`data/sportlink-storage-state.json`. Keep both caches private and outside Git.
 
 | Optional variable | Default |
 |---|---|
@@ -45,13 +54,26 @@ Playwright's `data/sportlink-storage-state.json`.
 
 `call(endpoint, { params, body, method, union })` defaults to GET, or POST when
 there is a body. Each Navajo request has a 90-second default timeout. HTTP 401
-enters one refresh/retry attempt. Each attempt reads the current access token,
-so the retry sends the newly issued token. If refresh fails, the client clears
-its in-memory tokens and re-enters token acquisition before retrying. A second
-401 throws; callers must still handle a failed retry.
+enters one token-recovery/retry attempt. Each attempt records the token actually
+sent. Concurrent 401 responses share renewal, and a late rejection of an old
+token can reuse the replacement already acquired by another call. Each retry
+sends the current access token. A second 401 throws; callers must still handle
+a failed retry.
 Non-success responses and Navajo `Error: true` bodies throw errors carrying
 `status`, `data` and `endpoint`. `callAll()` runs a bounded pool, defaulting to
 eight workers; it is not a global rate limiter.
+
+### Restore a missing club selection
+
+For `NOT_AUTHORIZED_MISSING_CLUB`, the client can restore club context through
+`PUT user/SelectClub` in the `Generic` tenant, with `{ ClubId, UnionId }`, before
+the caller's browser fallback is needed. This requires one authorization or
+exactly one selected authorization, a compatible constructor union, and no
+explicit per-call `union`. It validates the returned club and union.
+
+Concurrent failures share one selection attempt per access token on that client.
+The original request is retried once; a repeated violation or failed selection
+still propagates. Ambiguous authorizations do not trigger automatic selection.
 
 ## Sportlink operations and fallback
 
@@ -82,6 +104,12 @@ Step APIs supporting `direct` use `direct: false` to select the browser path and
 not newly added CLI flags. A supplied Playwright page preserves the existing
 browser reader in the Sportlink steps. Shared callers, including existing
 browser-based orchestration, can therefore still use Chromium.
+
+The People pipeline passes its shared `SportlinkSession` to the initial member
+download. Browser fallback reuses that session, leaving it open for later
+onboarding checks; the pipeline owns closing it. Onboarding registers its source
+inventory before acquiring a page and skips browser acquisition when the check
+list is empty or `inventoryOnly` is set.
 
 Functions processes up to eight members concurrently on the direct path; its
 browser path stays sequential with jitter. Teams are processed sequentially,
@@ -122,7 +150,10 @@ described in [Sponsor Companies](/features/sponsor-companies/).
 
 `test/sportlink-api.test.js` uses an injected transport to cover `Generic`
 authorization probes, selected-club context, refreshed-token retries, persistent
-401 failures and password-only authorization-code exchange. Login errors omit
+401 failures and password-only authorization-code exchange. It also covers
+parallel cold starts sharing a cache, concurrent and late 401 responses, and
+bounded missing-club recovery. `test/onboarding-merge.test.js` checks that an
+empty onboarding inventory does not acquire a browser page. Login errors omit
 the redirect URL; keep tokens and authentication URLs with query parameters out
 of diagnostic logs.
 

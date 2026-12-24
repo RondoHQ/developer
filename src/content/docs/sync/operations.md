@@ -225,7 +225,8 @@ node tools/dedupe-laposta-list.js 2 --apply    # List 2 only
 ### Retire obsolete Laposta child identities
 
 Use this when a child has changed email but their old identity remains at a
-parent's address. On the sync server, as `rondo-sync` in `/srv/rondo-sync`, preview
+parent's address, or a duplicate parent entry still carries a child's birthday.
+On the sync server, as `rondo-sync` in `/srv/rondo-sync`, preview
 one mailbox before applying:
 
 ```bash
@@ -239,12 +240,20 @@ Sportlink snapshot at most one hour old; it reports an error for an expired
 snapshot and does not download a replacement. Wait for a fresh People download
 before retrying.
 
+To limit the operation to inherited parent birthdays, add `--birthdays-only` to
+both the preview and apply commands. Preview results distinguish
+`action: 'clear-birthday'` from `action: 'unsubscribe'`. Birthday-only mode clears
+only a verified inherited `geboortedatum` and confirms the entry remains active;
+it requires a second active entry with the mailbox owner's correct identity and
+birthday.
+
 The [identity and freshness checks](/sync/pipeline-people/#obsolete-child-identities-at-parent-addresses)
-require active replacements for both child and mailbox owner. Apply journals each
-intentional unsubscribe and verifies the remote state, preserving delivery
-history. JSON output includes candidate and verified-unsubscribe counts, results
-and errors; any error produces exit code 1. Do not replay an uncertain write
-without checking its actual state.
+require active replacements for both child and mailbox owner before an
+unsubscribe. Apply journals each intentional unsubscribe and verifies the remote
+state, preserving delivery history. JSON output includes `candidates`,
+`birthdaysCleared`, `unsubscribed`, results and errors; a verified date correction
+has state `birthday-cleared`. Any error produces exit code 1. Do not replay an
+uncertain write without checking its actual state.
 
 ## Log Management
 

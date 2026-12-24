@@ -28,7 +28,7 @@ pipelines/sync-people.js
 ├── Step 1b: steps/download-inactive-members.js      → deceased-member safety input
 ├── Step 2: steps/prepare-laposta-members.js         → data/laposta-sync.sqlite (members table)
 ├── Step 3: steps/submit-laposta-list.js             → Laposta API
-│   └── steps/sync-stale-laposta-identities.js       → obsolete child-identity unsubscribes
+│   └── steps/sync-stale-laposta-identities.js       → stale identities + inherited parent birthdays
 ├── Step 3a: steps/sync-former-members-to-laposta.js  → former-member unsubscribes
 ├── Step 3b: steps/sync-deceased-members.js          → deceased-member unsubscribes
 ├── Step 4: steps/submit-rondo-club-sync.js          → Rondo Club API (members + parents + birthdate)
@@ -49,7 +49,10 @@ pipelines/sync-people.js
 3. Validates member IDs, deduplicates the result and marks the source complete
 4. Stores raw JSON with `SourceComplete` and `ObservedAt` in `data/laposta-sync.sqlite` → `sportlink_runs`
 
-The step falls back to its browser path on direct failure in automatic mode.
+The step falls back to its browser path on direct failure in automatic mode,
+reusing the pipeline's shared `SportlinkSession`. The pipeline retains ownership
+of closing it. Onboarding acquires a page from that session only after its source
+inventory returns checks to perform; an empty inventory does not start Chromium.
 Later preparation/submission steps update `rondo_club_members`; photo metadata
 is refreshed through `MemberHeader` during photo processing. See [HTTP clients](/sync/direct-http-clients/).
 
@@ -149,7 +152,8 @@ required by this identity model.
 3. Updates `last_synced_hash` on success
 4. All calls through `lib/laposta-client.js` share one per-process queue, with at
    least 2.5 seconds between request starts across lists, reads, writes and steps.
-5. After every configured list succeeds, reconciles obsolete child identities
+5. After every configured list succeeds, clears verified inherited child
+   birthdays on duplicate parent entries and reconciles obsolete child identities
    left at parent addresses. A single-list run or any submission error skips
    this reconciliation.
 
@@ -203,6 +207,24 @@ Unknown identities, current shared primary/alternative addresses, unresolved
 mailbox-owner identities and existing `unsubscribed` or `cleaned` relations stay
 untouched.
 
+The same step can clear an inherited child birthday from a duplicate parent
+entry while keeping that entry active. This requires all of the following:
+
+- Exactly one current source member owns the mailbox through a primary or
+  alternative address, and their full name matches the parent entry.
+- The stored date differs from that owner's birthday and exactly matches a
+  named child in `oudervan`. That child lists this mailbox as a parent address,
+  does not use it as their own address, and has a different full name.
+- The candidate's relation code is empty or matches that child.
+- Another active entry at the same mailbox matches the owner's name, relation
+  code and correct birthday.
+
+This correction sends only `custom_fields: { geboortedatum: '' }`. It reads back
+the exact member ID, mailbox and name from the active list and confirms a blank
+date, including after an uncertain write error. It preserves subscriptions and
+does not journal an unsubscribe. Birthday corrections are planned before obsolete
+child unsubscriptions; both use the freshness and concurrency checks below.
+
 The stored Sportlink snapshot must be complete and nonempty, with unique person
 IDs, both email properties on every member and an observation at most one hour
 old. Missing or invalid snapshots block cleanup. Automatic reconciliation defers
@@ -210,16 +232,16 @@ an expired snapshot without failing submission; it does not refresh the source
 itself. The later former-member step retains its own refresh behavior.
 
 Before each write, cleanup re-reads the source and all configured active lists,
-checks freshness and rejects changed snapshots or candidates. It journals the
-intentional removal as `stale-identity-cleanup` before writing, so it does not
+checks freshness and rejects changed snapshots or candidates. For unsubscriptions,
+it journals the intentional removal as `stale-identity-cleanup` before writing, so it does not
 create an unsubscribe follow-up task. Even after an uncertain write error, it
 reads back the exact member ID and email in Laposta's unsubscribed results rather
 than replaying the write. An unconfirmed write or other cleanup error stops
-further removals and makes the submission unsuccessful.
+further corrections and makes the submission unsuccessful.
 
 `test/stale-laposta-identities.test.js` covers identity matching, shared addresses,
-opt-outs, source validity, concurrent changes, journaling, readback and all-list
-submission gating. See the [maintenance command](/sync/operations/#retire-obsolete-laposta-child-identities)
+opt-outs, source validity, concurrent changes, journaling, readback, inherited
+birthday checks and all-list submission gating. See the [maintenance command](/sync/operations/#retire-obsolete-laposta-child-identities)
 for a scoped preview and repair.
 
 ### Former-member Laposta cleanup

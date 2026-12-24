@@ -120,6 +120,14 @@ account matching and outbound transport remain subsequent milestones.
 
 ### Sportlink source-read recovery
 
+`runSourceChecks()` registers the source inventory before acquiring a browser
+page. With `inventoryOnly` or no returned checks, it returns without opening
+Chromium. Otherwise it acquires a page once from the shared session before
+processing members, so an initial login failure propagates to the People
+pipeline's onboarding-step error handling rather than repeating per member.
+The initial member download also receives this session and reuses it on browser
+fallback; the pipeline keeps ownership of closing it.
+
 Targeted onboarding reads use `lib/sportlink-source-retry.js`. The People pipeline and production inspection tool pass their shared `SportlinkSession` to `runSourceChecks()`; the caller retains ownership of closing it. General data, functions/committees, VOG and team responses wait past an initial HTTP 401 for the SPA token-refresh retry. The usual response timeout is 15 seconds; `MemberTeams` uses 30 seconds. A wait that saw only 401 responses becomes `ERR_SPORTLINK_SESSION_EXPIRED`.
 
 `readSourceWithRecovery()` allows at most two read attempts. After a failed read, confirmed session expiry renews the session once with `session.relogin()` and reacquires the page. Retryable timeouts, `ERR_SPORTLINK_SOURCE_INCOMPLETE` and a missing team panel can repeat the read without unnecessary login. The team reader uses `retryPanel: false` here so nested retries do not multiply navigation attempts. A complete, validated response takes precedence over a stale logout notice; the notice alone cannot invalidate a successful read.
