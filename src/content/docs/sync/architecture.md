@@ -27,6 +27,11 @@ graph LR
 
 ### Source transports
 
+The [internal Sportlink API reference](/sync/sportlink-api/) documents the known
+Navajo endpoints, authentication, parameters, consumed response fields and
+browser-write boundaries, with a pinned source revision and explicit coverage
+gaps.
+
 Sportlink reads default to the direct Navajo HTTP client; Sponsit reads use a direct Laravel/Inertia client. See [HTTP clients](/sync/direct-http-clients/) for authentication, private caches, configuration and the fallback rules per step. Callers supplying a shared browser page retain the Playwright path. Nikki still uses browser scraping of HTML tables and CSV exports. Reverse sync still fills in Sportlink's web forms through Playwright.
 
 On the browser path, `loginToSportlink()` waits up to 45 seconds after OTP submission for the identity-provider redirect to return to `clubweb.sportlink.com` before checking the authenticated page. Shared source readers observe the SPA's retry after an initial 401. Targeted onboarding reads add one bounded recovery attempt through the shared session; see [Sportlink source-read recovery](/features/onboarding/#sportlink-source-read-recovery) for validation and retry limits.

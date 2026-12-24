@@ -9,6 +9,11 @@ starting Chromium. Existing Playwright sessions remain available for callers
 that supply a browser page and for the fallback paths described below.
 Reverse writes to Sportlink still use browser automation.
 
+For endpoint-by-endpoint requests, response fields and examples, see the
+[internal Sportlink API reference](/sync/sportlink-api/). It covers every path
+identified in the pinned Rondo Sync implementation and records the remaining
+upstream schema and write-contract gaps.
+
 ## Sportlink authentication and configuration
 
 `lib/sportlink-api.js` implements Keycloak authorization code login with PKCE
@@ -71,9 +76,11 @@ the caller's browser fallback is needed. This requires one authorization or
 exactly one selected authorization, a compatible constructor union, and no
 explicit per-call `union`. It validates the returned club and union.
 
-Concurrent failures share one selection attempt per access token on that client.
-The original request is retried once; a repeated violation or failed selection
-still propagates. Ambiguous authorizations do not trigger automatic selection.
+Concurrent failures share one pending selection repair. A selection version
+prevents late failures from repeating that repair; a later loss of club context
+can be repaired again even with the same access token. The original request is
+retried once; a repeated violation or failed selection still propagates.
+Ambiguous authorizations do not trigger automatic selection.
 
 ## Sportlink operations and fallback
 
