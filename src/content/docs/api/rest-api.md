@@ -108,6 +108,27 @@ the authenticated AJAX action `rondo_rest_session`. See
 [REST session recovery](/architecture/frontend/#rest-session-recovery) for the
 cookie, concurrency and write-replay safeguards.
 
+## Twelve revenue reports
+
+See [Twelve revenue reports](/integrations/twelve/) for response fields and billing rules. The [Twelve sync pipeline](/sync/pipeline-twelve/) imports browser exports. The former PDF import commands are retired.
+
+All routes below are relative to `/wp-json/rondo/v1/twelve` and require an approved user.
+
+| Method | Route | Additional access |
+| --- | --- | --- |
+| GET | `/reports`, `/summary`, `/categories`, `/products`, `/vat`, `/businessclub` | `kassaomzet` |
+| GET | `/activity`, `/no-sales`, `/product-groups`, `/schedule`, `/billing` | `kassaomzet` |
+| POST | `/billing` | `kassaomzet` and finance management |
+| POST | `/import`, `/schedule` | `manage_options` |
+| GET, POST | `/sync` | `kassaomzet` and `manage_options` |
+| POST | `/product-groups` | `kassaomzet` and `manage_options` |
+
+## Laposta newsletter drafts
+
+The [newsletter guide](/features/newsletters/) describes draft review, export and recovery. Approved users need `communicatie` access. Reading or changing settings and updating signing profiles also require `manage_options`. Item actions require a published planning item with the active newsletter channel.
+
+After export, send a test with `POST /wp-json/rondo/v1/communications/{id}/newsletter/testmail`. Supply one `email` and the current `revision`. An invalid email returns 400. A stale revision or externally changed campaign returns 409. Reload and review the draft before trying again. A test does not send to the campaign audience.
+
 ## API Namespaces
 
 Rondo Club uses two API namespaces:

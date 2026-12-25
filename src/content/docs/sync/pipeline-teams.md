@@ -135,7 +135,9 @@ The fast team-roster response used in step 1 does not expose the start and end d
 4. Maps `RelationStart` and `RelationEnd` to the corresponding work-history row
 5. Reconciles the existing row instead of creating a dated duplicate
 
-Before mapping, `lib/team-membership-periods.js` interprets an empty `RelationEnd` using `SeasonDescription`. A recognized closed season such as `2025/'26` gets June 30, 2026 as its inferred end date. The cutoff follows Europe/Amsterdam. Explicit source end dates remain authoritative; current/future seasons, unrecognized seasons, and contradictory start dates are left unchanged. A continuing current-season copy with the same team, role, and start date takes precedence over an inferred historical end. Multiple historical copies retain the latest season. The normal reconciliation closes the existing current row and keeps unrelated and already ended history.
+Before mapping, `lib/team-membership-periods.js` preserves an explicitly `ACTIVE` relation with no `RelationEnd`, even when `SeasonDescription` names an older season. That label can refer to the season in which a continuing staff role started; it is not evidence that the role ended. This prevents current team assignments and dependent guest passes from disappearing. An import also repairs an earlier inferred end on the matching team, role and start date; replaying it performs no additional write.
+
+For rows without an explicit active status, the normalizer interprets an empty `RelationEnd` using `SeasonDescription`. A recognized closed season such as `2025/'26` gets June 30, 2026 as its inferred end date. The cutoff follows Europe/Amsterdam. Explicit source end dates remain authoritative; current/future seasons, unrecognized seasons, and contradictory start dates are left unchanged. A continuing current-season copy with the same team, role, and start date takes precedence over an inferred historical end. Multiple historical copies retain the latest season. The normal reconciliation closes the existing current row and keeps unrelated and already ended history.
 
 Sportlink's `Status: INACTIVE` takes precedence over an empty `RelationEnd`: the importer writes `is_current: false` and preserves the unknown end date. A status-only change is reconciled in place, retaining the team link and start date. Rondo excludes explicitly inactive undated roles from current team membership, counts, fee matching and staff views. Replaying the same source does not write again.
 
@@ -146,6 +148,15 @@ Source eligibility requires both KNVB/Rondo IDs, a nonempty payload (`data_json 
 Team-name and season whitespace is collapsed before matching and writing external-team history, including activity prefixes. Signatures use the same normalization as WordPress text storage, so repeated or forced imports do not append a duplicate merely because Sportlink used double spaces. Stable team IDs, roles and dates remain authoritative.
 
 The standalone monthly player-history run remains a safety net, but new team assignments no longer wait for it before their dates appear in Rondo Club.
+
+The membership reader reloads a missing panel once, then the player-history step
+refreshes authentication and retries the strict read once. The full pipeline
+passes its shared session through for this recovery and retains ownership of it.
+If Sportlink explicitly says no person exists for the relation code, the reader
+raises `ERR_SPORTLINK_MEMBER_NOT_FOUND` after the first failed panel load instead.
+This is an identity problem to investigate, not an empty membership list or an
+automatic quarantine. A persistent panel failure remains an error; failed reads
+do not update work history or the successful-history signature.
 
 **Output:** `{ total, downloaded, synced, created, reconciled, skippedUnchanged, skippedQuarantined, errors }`
 
