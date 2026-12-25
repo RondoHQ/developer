@@ -14,6 +14,9 @@ For endpoint-by-endpoint requests, response fields and examples, see the
 identified in the pinned Rondo Sync implementation and records the remaining
 upstream schema and write-contract gaps.
 
+See [Daily Sync overview](/sync/daily-overview/#authentication-events) for the
+separate login, reuse, refresh and club-recovery counters and read-only CLI report.
+
 ## Sportlink authentication and configuration
 
 `lib/sportlink-api.js` implements Keycloak authorization code login with PKCE

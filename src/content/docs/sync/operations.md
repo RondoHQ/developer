@@ -23,6 +23,24 @@ The dashboard reports domain counts for People runs. **People created**, **Peopl
 **People unchanged** come from the Rondo Club submission result. Download and preparation volumes
 are shown as **Processed** in the run's step table, so they do not look like newly created people.
 
+### Daily results and authentication counts
+
+Open [Dagoverzicht](/sync/daily-overview/) in the authenticated dashboard to see
+Sportlink logins, reused sessions and domain results per Amsterdam calendar day.
+`npm run sportlink:logins` reads recent authentication event counts without a
+source login. Idle reverse checks remain in pipeline history and appear in the
+daily overview only after Sportlink contact.
+
+[Host security](/architecture/security/) covers the independent security timer,
+external audit collector and scoped Club/Sync identities.
+[Backup monitoring](/architecture/backups/) covers the mini freshness watcher
+and monthly restore verification. These controls are separate from sync health.
+
+Operator alert delivery uses the locked Lettermint 3 SDK with `sendingToken` and
+a fresh `emails.compose()` builder for each message. Existing
+`LETTERMINT_API_TOKEN`, `LETTERMINT_FROM_EMAIL` and `OPERATOR_EMAIL` configuration
+names remain in use. Provider acceptance does not prove inbox delivery.
+
 ### View and Edit Sync Schedules
 
 ```bash

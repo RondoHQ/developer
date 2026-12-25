@@ -26,6 +26,27 @@ Previously affected records need a targeted photo re-upload because their photo
 date may already have been marked as synced. Manual Rondo photo protection still
 applies.
 
+## Sportlink photo removal
+
+When the source removes an imported photo, Sync calls the administrator/integration
+`DELETE /rondo/v1/people/{id}/photo` route with the current `knvb_id`. Club verifies
+identity, attachment ownership and Sportlink provenance under the photo lock.
+Manual and unverified photos are preserved. Unshared private imported files and
+recorded derivatives are purged; other references keep shared files intact.
+
+For a member linked to a Club person, the worker advances `pending_delete` to
+`no_photo` only after HTTP 200 with `success: true` and a known outcome. `deleted` increments the deletion count;
+`absent`, `manual_photo_protected` and `unverified_photo` are processed skips.
+HTTP 404, including `rest_no_route`, is a failure requiring retry, as are 403/409/5xx,
+malformed JSON, missing confirmation and unknown outcomes. An absent route is
+never proof that the photo is already gone. A member without a Club mapping is
+a separate processed skip; no remote deletion is attempted.
+
+Club retains a revision-independent cleanup plan for an interrupted private-file
+removal. Retry completes the old plan and preserves any newly uploaded replacement.
+See [the API contract](/api/people/#remove-a-sportlink-profile-photo) for status and
+outcome details. This does not add reverse photo deletion in Sportlink.
+
 ## Photo change logs
 
 Successful photo saves appear in **Relaties → Wijzigingslog** (`/people/wijzigingslog`).

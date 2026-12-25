@@ -215,7 +215,7 @@ CPU limit, a Linux 256 MB address-space limit and a ten-second PHP wall timeout.
 It reads encrypted PDFs without rewriting them, emits only first-page text, and
 suppresses parser logs. Parsing failure cannot establish authenticity.
 
-CI and release packaging install hash-pinned pypdf and PyCryptodome wheels from
+CI and release packaging install hash-pinned pypdf 7.4.2 and PyCryptodome 4.8.0 wheels from
 `bin/vog/requirements-linux.txt` into `vendor/vog-python` for Linux x86_64. Other
 development platforms need native wheels for the same pinned versions.
 

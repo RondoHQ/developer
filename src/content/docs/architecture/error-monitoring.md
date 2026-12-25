@@ -63,6 +63,11 @@ These switches leave error reporting enabled. Browser and Sync SDKs use the stat
 
 Sync transactions allow only configured pipeline/step labels, outcome and nonnegative finite aggregate `created`, `updated`, `skipped` and `failed` counts. They contain no per-member spans or tracker detail payloads. The contact handler uses fixed `/api/contact/turnstile` and `/api/contact/email` spans. Missing or unavailable budget KV drops contact transactions. KV's eventual consistency makes this a soft ceiling that concurrent requests can exceed.
 
+Club PHP uses Sentry 5's isolation scope to attach the REST transaction and
+clear it after completion. Sampling, route names and privacy filtering remain
+the contract above. Independent host, audit and backup heartbeats are described
+in [host security](/architecture/security/) and [backup monitoring](/architecture/backups/).
+
 ## Same-origin browser diagnostics
 
 Club browsers send envelopes to `POST /wp-json/rondo/v1/diagnostics`; website browsers use `POST /api/diagnostics`. These public ingestion routes require the exact same-site `Origin` and reject `Sec-Fetch-Site: cross-site`. They do not read club records or require a login nonce. Both validate a maximum 65,536-byte envelope containing exactly one JSON error or transaction, a matching event ID and the configured browser-project DSN. Attachments, replay payloads and other project destinations are rejected. Event privacy filtering still happens in the SDK before transport.

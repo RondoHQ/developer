@@ -44,3 +44,12 @@ derivatives and removal of the old files from the origin. Inventory and
 verification report counts and attachment IDs for errors without names or image
 URLs. Include private storage in backups. When a CDN cached former public
 copies, check those URLs through the CDN separately from origin verification.
+
+## Removing imported Sportlink photos
+
+The [photo removal endpoint](/api/people/#remove-a-sportlink-profile-photo)
+unlinks only a verified Sportlink import for an exact person/KNVB identity.
+It purges an unshared private attachment and its recorded derivatives, while
+preserving manual photos, uncertain provenance, shared references and unrelated
+files. A durable cleanup plan lets a failed removal resume without selecting a
+replacement thumbnail. Sync accepts only explicit confirmed outcomes.

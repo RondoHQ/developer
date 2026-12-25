@@ -49,7 +49,7 @@ npm --version
 ### 2. Install System Dependencies
 
 Provision the host libraries required by the locked Chromium build.
-On srv1, Playwright 1.58.2 uses its compatible Ubuntu 24.04 x64 build via
+On srv1, Playwright 1.66.1 uses its compatible Ubuntu 24.04 x64 build via
 `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64`.
 
 ### 3. Clone and Install
@@ -63,6 +63,12 @@ cd /srv/rondo-sync
 npm ci
 PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64 npx playwright install chromium
 ```
+
+The repository's `.npmrc` sets `ignore-scripts=true` to use the native binaries
+shipped in the locked argon2 and better-sqlite3 packages and avoid implicit
+node-gyp rebuilds on production. Install the matching Playwright browser
+explicitly before switching dependencies, and retain the previous browser for
+rollback. Use Node 22 or newer and the committed lockfile.
 
 ### 4. Create Environment File
 
@@ -169,6 +175,12 @@ npm run install-cron
 Run the installer only on the sync server as `rondo-sync`. It prompts for missing Lettermint configuration, imports recognized existing pipeline timings, preserves unrelated cron jobs and existing UI edits, and writes a private crontab backup. The ten editable jobs become one minute dispatcher; Twelve retains its separate hourly check. Unknown or ambiguous legacy entries stop migration.
 
 Manage timings and enable switches through **Beheer → Sync schedules**. See [Editable Sync Schedules](/sync/schedules/) for defaults, validation, migration and DST behavior; `crontab -l` now shows the dispatcher rather than each pipeline's timing.
+
+Protected programmatic routes additionally need `SYNC_API_SOURCE_IP` (Club's
+verified egress IP) and `SYNC_API_KEY`. Club needs the reciprocal
+`RONDO_SYNC_SOURCE_IP` and application-password UUID binding. See
+[Web API authentication](/sync/web-api/#authentication) and
+[service identities](/architecture/security/#sync-service-identity).
 
 ## Directory Structure After Install
 

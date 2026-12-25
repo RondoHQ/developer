@@ -18,7 +18,7 @@ The `CI and deploy` workflow separates release preparation from deployment:
 1. `Plan checks` decides whether the exact code has reusable successful PR checks.
 2. When fresh checks are needed, run JavaScript lint, browser error/performance
    privacy and REST session-recovery tests, build, PHP coding standards,
-   Capacitor spike checks, and three parallel PHP test groups. See [monitoring source verification](/architecture/error-monitoring/#source-verification) for the browser test command.
+   and three parallel PHP test groups. See [monitoring source verification](/architecture/error-monitoring/#source-verification) for the browser test command.
 3. On `main`, `_build-production.yml` prepares the exact commit while checks run:
    - Validate the full lowercase 40-character SHA and its ancestry in `main`.
    - Run `npm ci` and `npm run build`, including the required GlitchTip source-map
@@ -33,6 +33,10 @@ The `CI and deploy` workflow separates release preparation from deployment:
    rules and caches, then verify the theme version through WP-CLI and HTTP.
    Record the deployed commit only after those checks succeed.
 
+A pinned, checksum-verified Gitleaks job scans the incoming Git range, including
+first-parent merge diffs. The production deploy requires this scan to succeed
+even when other PR checks are reusable.
+
 Pull requests run validation without production deployment. Pushes confined to
 `docs/prd/**` do not start the workflow. The artifact name stays stable across
 attempts, allowing a deploy-only rerun to reuse the original build. A full rerun
@@ -45,8 +49,8 @@ assigns complete files deterministically to three groups using recorded duration
 weights from `php-test-durations.json`. New files receive a default weight;
 renamed or removed files cannot silently disappear through a timing allowlist.
 Each group has its own MySQL 8.4 service and WordPress 7.1 test install, and runs
-without field plugins. Group 1 also runs the opt-in mobile adapter test in a local
-environment.
+without field plugins. The retired native adapter and Capacitor checks are no longer
+part of this workflow.
 
 The splitter validates each JUnit report against its selected files. Reports and
 file selections are uploaded as `php-tests-group-{group}` artifacts for seven
@@ -92,7 +96,8 @@ WordPress cron runs from the `rondo-wp-cron@prod.timer` and
 `rondo-wp-cron@demo.timer` systemd timers. Request-triggered cron is disabled.
 Include `ops/nginx/wordpress-protection.conf` before generic PHP and static
 regex locations. It protects private files and uploads while allowing OAuth
-discovery and the Apple association file. The include blocks direct HTTP access
+discovery. The retired `/rondo-app/callback` returns 410 and the former Apple
+association file returns 404. The include blocks direct HTTP access
 to legacy files under `wp-content/uploads/invoices/`. On Apache, Rondo writes
 a deny rule when it initializes invoice storage and the legacy folder exists.
 The authenticated invoice routes can still read these files from disk.
@@ -137,6 +142,8 @@ web root. It verifies SHA-256, rejects links and unsafe archive paths, checks
 required theme files and every manifest asset, and validates Composer class paths.
 The `--prune` option replaces controlled `includes`, `bin`, `src` and `vendor`
 directories in staging, so removed code does not survive in a new release.
+The retired `mobile/` directory is always excluded from archives and inherited
+host files, including deployments without `--prune`.
 
 The live theme path becomes a symlink to one complete release. Normal activation
 replaces that link atomically. The first conversion from a directory uses Linux
@@ -149,6 +156,13 @@ The early `rondo-00-release.php` MU plugin clears PHP's realpath cache and pins
 each request's template and stylesheet paths to one resolved release. Error
 monitoring uses the same path. Theme version reads use that release's `style.css`.
 A request therefore keeps its PHP classes and version together during activation.
+
+Activation also installs the managed release, monitoring, administrator 2FA and
+Sync origin/service MU plugins atomically, preserving unrelated MU plugins.
+After production health checks, CI signs the outgoing release inventory. The
+[host integrity monitor](/architecture/security/#file-integrity-and-trusted-releases)
+can verify this signature and advance only the release-controlled baseline.
+Manual or unverified releases do not receive that automatic trust.
 
 A filesystem lock and durable per-release JSON state protect prepare, activate,
 rollback and finish. Retries after a lost SSH reply inspect that state; stale
@@ -234,3 +248,10 @@ bin/deploy.sh --prune
 
 Normal releases should always use GitHub Actions so the deployed artifact,
 commit, logs, and verification result are recorded centrally.
+
+## Security and recovery
+
+See [host security](/architecture/security/) for administrator authentication,
+scoped integration identities, integrity alerts and external audit collection.
+[Backup monitoring and recovery verification](/architecture/backups/) describes
+the independent mini freshness watcher and monthly isolated restore checks.

@@ -637,6 +637,18 @@ and returns permission-checked image URLs. See [private member photos](/features
 
 ---
 
+### Remove a Sportlink profile photo
+
+**DELETE** `/rondo/v1/people/{person_id}/photo` requires `manage_options` and
+person-edit permission, with the current `knvb_id` in the request body.
+Only a published exact-identity match can be processed. HTTP 200 returns
+`{ "success": true, "outcome": "deleted" }`, or a protective outcome of
+`absent`, `manual_photo_protected` or `unverified_photo`.
+See [photo removal](/api/people/#remove-a-sportlink-profile-photo) for private-file
+cleanup and retry behavior. This is a forward-import operation.
+
+---
+
 ### Team Logo Upload
 
 **POST** `/rondo/v1/teams/{team_id}/logo/upload`
@@ -1044,6 +1056,19 @@ Returns provisioned app users (users linked to a person record) for admin manage
 ```
 
 `last_active` is `null` when no tracked activity exists yet.
+
+---
+
+### Daily login statistics
+
+**GET** `/rondo/v1/users/login-statistics`
+
+**Permission:** Admin only (`manage_options`). Returns an array of
+`{ "date": "2026-12-24", "accounts": 2, "logins": 3 }` objects, newest first,
+covering up to thirty site-local days since tracking began. Zero-login days are
+included; no records returns `[]`. No user identities are returned. Counts record
+completed password, Magic Login and Two Factor logins, excluding account switches.
+See [daily login statistics](/features/multi-user/#daily-login-statistics).
 
 ---
 

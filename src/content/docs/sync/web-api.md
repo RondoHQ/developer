@@ -10,7 +10,16 @@ from `/srv/rondo-sync` with `/usr/local/bin/node`. The unit uses
 
 ## Authentication
 
-API endpoints use a shared API key, separate from the dashboard session auth.
+API endpoints require both the exact Club source IP and a shared API key,
+separate from dashboard session authentication. Configure `SYNC_API_SOURCE_IP`
+as Club's public egress IP and `SYNC_API_KEY` on the Sync server. The source
+check runs before key validation for individual sync, Twelve and club-directory
+requests.
+
+Fastify trusts only the immediate `127.0.0.1` proxy hop. Bind it behind nginx;
+nginx must append or overwrite the verified client address. Earlier forwarded
+hops, `X-Real-IP` and caller-supplied Cloudflare headers cannot authorize a
+request. A network move requires updating this binding.
 
 **Header:** `X-Sync-API-Key: {key}`
 
@@ -22,7 +31,9 @@ openssl rand -base64 32
 
 | Scenario | Status | Response |
 |----------|--------|----------|
-| Missing header | 401 | `{ ok: false, error: "Missing X-Sync-API-Key header" }` |
+| Missing/invalid `SYNC_API_SOURCE_IP` | 503 | `{ ok: false, error: "API source not configured on server" }` |
+| Source address mismatch | 403 | `{ ok: false, error: "Forbidden" }` |
+| Missing header from allowed source | 401 | `{ ok: false, error: "Missing X-Sync-API-Key header" }` |
 | Invalid key | 403 | `{ ok: false, error: "Invalid API key" }` |
 | Key not configured on server | 503 | `{ ok: false, error: "API key not configured on server" }` |
 
@@ -109,6 +120,7 @@ A successful launch returns HTTP 200 `{ ok: true, pipeline: "twelve" }`. HTTP 40
 Add to the sync server's `.env`:
 
 ```bash
+SYNC_API_SOURCE_IP=192.0.2.10       # Replace with the verified Club egress IP
 SYNC_API_KEY=your-generated-key-here
 ```
 
@@ -119,6 +131,8 @@ sudo systemctl restart rondo-sync-web
 ```
 
 The same key must be configured in Rondo Club's `.env` so WordPress can call this endpoint.
+For Sync calling WordPress, configure Club's `RONDO_SYNC_SOURCE_IP` and
+`RONDO_SYNC_APP_UUID`; see [integration identities](/architecture/security/#sync-service-identity).
 
 ## Dashboard pipeline routes
 
@@ -139,6 +153,18 @@ Twelve. Unknown pipeline names return 404; unauthenticated requests redirect to
 A successful launch response does not establish that the import completed;
 check the tracked run and its outcome. See [Twelve pipeline](/sync/pipeline-twelve/)
 for reconciliation and checkpoint rules.
+
+### Daily overview and session persistence
+
+`GET /dagoverzicht?datum=YYYY-MM-DD` uses dashboard session authentication and
+returns HTTP 400 for invalid/future dates. See [Daily Sync overview](/sync/daily-overview/)
+for counts, retention and reverse-contact qualification.
+
+The dashboard stores sessions through `lib/session-store.js`. Updates compare
+Fastify's generation and expiry atomically, so a stale request cannot restore a
+logged-out, regenerated or expired session. Legacy records without generation
+metadata may update once using their session ID; missing/stale updates return
+`ENOENT` to the session plugin.
 
 ## Dashboard schedule forms
 

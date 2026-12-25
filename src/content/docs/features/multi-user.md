@@ -44,6 +44,10 @@ WordPress administrators (`manage_options` capability):
 - Can manage other users
 - Can provision new user accounts from person records
 
+Administrator browser login follows the [two-factor policy](/architecture/security/#administrator-browser-login),
+including on demo. The [Sync service identity](/architecture/security/#sync-service-identity)
+uses a roleless account with request-scoped permissions.
+
 ### Role-Based Access via Functies
 
 Sportlink "functies" (club-level roles) can be mapped to Rondo permission roles via the [Functie-Capability Map](./access-control.md#functie-capability-map). This allows specific members to access features like financial settings without being full administrators.
@@ -76,6 +80,26 @@ See [User Provisioning](./user-provisioning.md) for full details.
 |-------|------|-------------|
 | `linked_person_id` | int\|null | Person post ID linked to this user |
 | `linked_person_name` | string\|null | Display name of the linked person |
+
+## Daily login statistics
+
+**Instellingen → Gebruikers → Inlogstatistieken** shows unique accounts and
+successful login actions per site-local calendar day. The initial table shows
+today and the preceding recorded day; expand it for up to thirty days, newest
+first. Days without logins are zero-filled from the start of tracking. No earlier
+history is reconstructed. The UI refreshes on mount/focus and offers retry on error.
+
+`GET /rondo/v1/users/login-statistics` requires administrator access and returns
+`[{ date, accounts, logins }]`, or `[]` before recording starts. Password and
+Magic Login completions count; accounts using Two Factor count only after the
+second factor completes. Account switching, failed logins, existing-session
+activity and application-password requests do not create login events.
+
+`Rondo\Users\LoginStatistics` serializes writes across PHP workers with a file
+lock and stores totals in the non-autoloaded `rondo_login_statistics` option.
+Unique-account tracking uses day-specific hashes instead of usernames or raw
+user IDs. On the first login of a new day, the seen set resets and expired totals
+are discarded. The API exposes only daily aggregate counts.
 
 ## Collaborative Features
 

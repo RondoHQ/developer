@@ -56,7 +56,7 @@ Behavior:
   - Optional route ID
   - Tags and metadata
 
-The Lettermint PHP SDK 3.1 creates a fresh immutable builder for each message
+The Lettermint PHP SDK 3.4 creates a fresh immutable builder for each message
 with `emails->compose()`. Keep the builder returned by each call when adding
 headers, body content, metadata or attachments. The transport passes file bytes
 through `Attachment::fromBytes()`, with a Content-ID for inline images.
@@ -80,7 +80,7 @@ Supported actionable events:
 Soft bounces (`message.soft_bounced`) are ignored and do not create tasks or update suppression state.
 
 Behavior:
-- Verifies the raw request body with the Lettermint PHP SDK 3.1 using
+- Verifies the raw request body with the Lettermint PHP SDK 3.4 using
   `X-Lettermint-Signature` and `X-Lettermint-Delivery`. Header normalization
   preserves duplicate values so the SDK can reject ambiguous signatures. A
   verification failure returns HTTP 401 `invalid_signature` before suppression

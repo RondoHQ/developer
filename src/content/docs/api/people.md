@@ -41,6 +41,10 @@ curl -X GET "https://your-site.com/wp-json/wp/v2/people" \
   -H "Authorization: Basic $(echo -n 'username:xxxx xxxx xxxx xxxx xxxx xxxx' | base64)"
 ```
 
+The dedicated `rondo-sync` identity also requires its configured application-password
+UUID, source IP and exact allowlisted route/method. It has no standing admin role;
+see [Sync service identity](/architecture/security/#sync-service-identity).
+
 ### Method 2: Session + Nonce (Browser Use)
 
 For requests from the Rondo Club frontend (same browser session), use the REST nonce:
@@ -86,6 +90,7 @@ It updates people via REST only (no WP-CLI dependency) and supports `fields`, `a
 | `GET` | `/rondo/v1/people/filtered` | Paginated people list with server-side name filtering and sorting |
 | `POST` | `/rondo/v1/people/bulk-update` | Update multiple people |
 | `POST` | `/rondo/v1/people/{id}/photo` | Upload profile photo |
+| `DELETE` | `/rondo/v1/people/{id}/photo` | Remove a verified Sportlink import (admin/integration only) |
 | `POST` | `/rondo/v1/people/{id}/provision` | Provision WordPress user account (admin only) |
 | `GET` | `/rondo/v1/people/{primary_id}/merge-preview?duplicate_id={id}` | Preview a person merge (admin only) |
 | `POST` | `/rondo/v1/people/{primary_id}/merge` | Merge a duplicate person into the primary record (admin only) |
@@ -714,6 +719,35 @@ X-WP-Nonce: {nonce}
 ```
 
 ---
+
+## Remove a Sportlink profile photo
+
+`DELETE /rondo/v1/people/{person_id}/photo` requires `manage_options` plus person
+edit permission. Send JSON `{ "knvb_id": "TEST123" }` with the current KNVB ID.
+The route rechecks the published person and exact identity under the per-person
+photo lock. A mismatched identity returns HTTP 409; a missing required ID returns
+400. Imports are marked with `_rondo_sportlink_photo_person`; older imports may
+be verified through the latest single-person Sportlink photo audit entry.
+
+HTTP 200 returns `success: true` and one of these outcomes:
+
+| Outcome | Meaning |
+| --- | --- |
+| `deleted` | The verified imported profile reference was removed and required cleanup completed. Shared files can remain. |
+| `absent` | No current photo requires removal. |
+| `manual_photo_protected` | A manually managed Rondo photo is retained. |
+| `unverified_photo` | Ownership or Sportlink provenance cannot be established; the photo is retained. |
+
+Unshared private imports and their verified derivatives are purged; shared
+thumbnail, gallery, document and content references preserve the attachment/files.
+Cleanup is bounded to the recorded private directory and file hashes. Unrelated,
+changed or ambiguous files are not selected by a filename glob.
+
+`_rondo_pending_photo_removal` preserves the old attachment and cleanup plan across
+failure. A cleanup error returns HTTP 500 `rondo_photo_cleanup`; retry finishes
+that original plan without deleting a replacement photo. Successful unlinking
+creates a Sportlink photo audit entry, independently of contact reverse sync.
+See [photo synchronization](/sync/photo-sync/#sportlink-photo-removal).
 
 ## Error Handling
 
