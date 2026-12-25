@@ -130,3 +130,25 @@ Five reviewed SVGs from `fixtures/demo-logos/` supply the club and four sponsor 
 `DemoProtection` blocks `wp_mail()` when both demo mode and the showcase manifest are present, returning an unsent result. Missing provider configuration remains visible. Sportlink sync, Laposta sending, checkout/refunds, Wallet provisioning, calendar providers, document review and physical players require separate test accounts or devices; local fixture records do not prove those integrations succeeded.
 
 `tests/Wpunit/DemoShowcaseTest.php` covers native consumer contracts, permissions, logos, home/away fixtures, guarded cleanup and repeated refresh while retaining unrelated records.
+
+## Persistent member examples for app review
+
+Back up the demo database and theme privately before applying changes. From the demo WordPress root, preview the counts first. Only the second command writes records.
+
+```bash
+wp rondo demo import --member-examples
+wp rondo demo import --member-examples --apply
+wp option get rondo_feature_demo_state --format=json
+```
+
+This mode requires both `https://demo.rondo.club` and the `rondo_is_demo_site` flag. Run it separately from showcase maintenance. It rejects `--input`, `--refresh` and `--clean`. A showcase refresh replaces manifest records. These examples stay outside that manifest. A full reset can remove them or be blocked by protected links and shifts.
+
+The import adds Alex and Robin Voorbeeld, their children Noor and Sam, a volunteer and a former member with a sponsor pass. It includes two teams, a committee, four duty types and 48 completed, open, full or cancelled shifts. The examples use reserved email addresses and the import blocks WordPress mail. Pass eligibility is independent of Wallet provisioning.
+
+Repeat imports update records marked with `_rondo_feature_demo_key` and reuse the original dates and IDs while the records exist. They can overwrite edits to those examples. Dates do not advance automatically. The operation can stop after partial writes. Resolve any duplicate keys or external household links before retrying.
+
+### Restricted review account
+
+Use a dedicated subscriber and set its `rondo_linked_person_id` to the numeric `people.parent` value from the option above. The import does not create accounts or change passwords, roles or links. Keep the elevated showcase login separate and store review credentials privately outside source control and the web root.
+
+Sign in and verify that the household shows only Alex, Noor and Sam. Check the calendar and pass screens. Test the actual app login and callback too. The app build must support the demo club before a reviewer can use it.
