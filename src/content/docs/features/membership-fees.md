@@ -823,6 +823,38 @@ Example:
 - Pro-rata (joined October): €135 × 75% = €101.25
 - Final fee: €101.25
 
+## Fee cache rebuilds
+
+Saving changed categories, family-discount settings or entry-discount settings through
+`POST /rondo/v1/membership-fees/settings` immediately clears calculated fees for the
+selected season and schedules one `rondo_recalculate_all_fees` event after ten
+seconds. Copying settings invalidates the destination season. Unchanged saves keep
+the stored calculations. Reads can fill missing fees before cron runs; the job
+replaces the full season again to cover calculations started with old settings.
+The settings screen also invalidates the frontend `fees` queries. **Herberekenen**
+remains available to rebuild immediately and returns HTTP 503
+`fee_rebuild_failed` when it cannot complete.
+
+`FeeCache::get_fees_for_people()` and the full rebuild share a filesystem lock.
+They index household addresses once, read only fee inputs and store completed
+batches of at most 1,000 people. Valid cache entries survive ordinary batch reads;
+missing/stale entries use the same calculator as individual reads. Former members
+outside the selected season and people without a fee are omitted. An interrupted
+batch cannot be reported as a successful rebuild; completed batches remain useful
+and missing calculations can be filled later. Finance lists and bulk-invoice
+eligibility use this shared path.
+
+Stored `_family_discount_rate` and `_family_discount_position` describe only the
+current season. Rebuilding another season calculates its household discounts from
+that season's rules without replacing current-season positions. Batch household
+selection can include hidden siblings for a correct amount; response serialization
+still retains the viewer's access restrictions. These calculated caches are separate
+from the fee snapshots below.
+
+`FeeRebuildTest` compares batch and single-person fees, scoped households,
+unchanged/changed settings, next-season isolation, failed storage and interrupted
+work. See [concurrency controls](/architecture/concurrency/) for lock boundaries.
+
 ## Fee Snapshots
 
 Fees are cached per person per season to prevent recalculation:

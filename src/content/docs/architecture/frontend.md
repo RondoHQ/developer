@@ -13,12 +13,12 @@ The React root reports caught and uncaught errors through the Sentry-compatible 
 
 | Technology | Version | Purpose |
 |------------|---------|---------|
-| React | 18 | UI library |
+| React | 19 | UI library |
 | React Router | 7 | Client-side routing via `react-router-dom` |
 | TanStack Query | Latest | Server state management and caching |
 | Axios | Latest | HTTP client |
-| Tailwind CSS | 3.4 | Styling |
-| Vite | 5.0 | Build tool and dev server |
+| Tailwind CSS | 4 | Styling |
+| Vite | 8 | Build tool and dev server |
 
 ## Directory Structure
 
@@ -135,9 +135,23 @@ On a signed-in direct visit to `/people/{id}`, WordPress emits `modulepreload` l
 
 For a kader account, `rondo_profile_snapshot()` uses WordPress's REST preloader with the current user's permissions. Only a successful person response with canonical `fields` allows secondary shift and finance reads. The HTML embeds these results in `window.__rondoProfile`; finance requires `can_access_financieel` and is omitted when `financeSeason` is present. The client checks the account and person IDs before seeding the normal detail, shifts, history and fee query keys, then deletes the profile global. Numeric JSON account IDs match WordPress's localized string IDs through `matchesAccount()`. Missing data, client-side navigation and selected financial seasons use the normal API; fresh seeded keys avoid duplicate requests.
 
-Person details, shifts and permitted finance reads start in parallel on navigation. Profile person reads (`profile_references=1`), shift reads, fee reads and finance history have a four-second transport timeout, allowing the existing single query retry. A separate six-second watchdog reloads a stalled direct profile import once per history entry. Module readiness, user interaction or leaving the page cancels it; changed URLs, hidden/offline tabs and an already retried entry prevent a reload.
+Person details, shifts and permitted finance reads start in parallel on navigation. Profile person reads (`profile_references=1`), shift reads, fee reads and finance history have a four-second transport timeout, allowing the existing single query retry. The shared module-load watchdog below also covers direct profiles.
 
 The initial profile uses compact work/relative references and a task-only timeline summary. Full timeline entries and participant references load when **Tijdlijn** opens; invoice links load on **Tuchtzaken**, and relationship types load when their editor opens. The financial card renders only with finance access. See the [People API](/api/people/#profile-references-and-timeline-summary) and [financial history](/features/financial-history/#combined-profile-read) for response contracts.
+
+### Module-load recovery and asset reuse
+
+Signed-in app entry loads and lazy page imports use `rondoWatchLoad()`. It waits for a quiet resource-download interval of at least six seconds, extended to twenty times the document response time with a thirty-second ceiling. Completed resource downloads restart the quiet interval. Entry readiness or unmounting stops the relevant watch; pointer, keyboard, input and page-exit events cancel it. A changed URL, hidden/offline tab or `history.state.rondoLoadRetried` prevents a reload. The history flag bounds recovery to one reload per history entry.
+
+Browser monitoring reads its release from `rondoConfig.version`, so version changes do not rewrite otherwise identical JavaScript. Stable vendor code includes TanStack Query core and Sentry/Web Vitals. The worker precaches the app shell, selected fonts and `main`, `vendor` and `rolldown-runtime` scripts; page chunks remain runtime-cached. Hashed assets use their filenames without an extra Workbox revision, and hashed CSS has no theme-version query. Only the React shell omits WordPress block/classic/global styles; its required body/figure rules live in `src/index.css`.
+
+### List loading and rendering
+
+The people list waits for actual saved column preferences, including after placeholder width data. Team names load alongside the list only when the Team column and team permission are present. A full 100-team response triggers bounded lookups for missing referenced IDs; a shorter result is treated as the viewer's complete accessible set. VOG and onboarding lists request their explicit `listColumns` contracts from `personListColumns.js`, including every field used by filtering or export.
+
+`useProgressiveRows()` initially draws 100 sorted/filtered rows, then appends at least 50 as the spacer approaches within 1,500 pixels of the viewport. Existing rows retain their DOM nodes. The spacer preserves table height; totals, exports and selection continue to use all rows. Printing, Ctrl/Cmd+F and the **Alle … rijen tonen om op de pagina te zoeken** button reveal all rows. Sort/filter changes reset the drawn subset. The shared DataTable and contribution list use this helper; DataTable selection reaches cells through `selectedIds`/`isSelected` rather than rebuilding every column definition.
+
+Club lint uses ESLint 10 with `@eslint-react/eslint-plugin` and `eslint-plugin-react-hooks` 7. Existing findings are tracked in `eslint-suppressions.json`; prune resolved entries with `eslint --prune-suppressions`. CI still requires zero warnings.
 
 ## Routing
 
@@ -215,6 +229,12 @@ const api = axios.create({
 **Interceptors:**
 - **Request:** Updates nonce from `window.rondoConfig` before each request
 - **Response:** First attempts bounded nonce recovery for WordPress nonce rejection; remaining 401 responses redirect to login and 403 responses log an error.
+
+### Stalled read recovery
+
+The Axios adapter wraps `recoverStalledReads()`. A GET without its own timeout or cancellation signal is sent once more after ten seconds without download progress. Blob/export reads and selected slower service routes (fees, volunteer, newsletter, Lettermint, Twelve, Rabobank and narrowcasting) wait sixty seconds. Offline clients keep waiting. The duplicate adds `_retry=1` to avoid waiting on the same browser cache entry; it preserves query parameters and keeps the original request alive.
+
+The first successful response wins and aborts the other attempt. HTTP 401/403/404 stops both immediately. Other failures allow the remaining attempt a bounded chance to succeed; no third adapter attempt is created. Writes and reads with their own timeout or signal bypass this adapter recovery. TanStack Query's existing retry policy and nonce recovery remain separate. `stalledReads.test.mjs` and `loadRecovery.test.mjs` cover these boundaries.
 
 ### REST session recovery
 

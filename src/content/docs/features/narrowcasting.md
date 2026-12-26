@@ -87,9 +87,12 @@ stale marker for up to 24 hours.
 
 Programme and results requests use a 500-row bound; reaching it is considered an incomplete response and preserves the last-known-good cache. Results are stored in full with `complete: true`, while the public Club TV response selects only the twelve most recent rows. Legacy caches without that completeness marker require a fresh results request. The [role dashboard](/features/role-dashboard/#match-data) uses all cached results to retain played fixtures in its seven-day club overview, merging available programme pitch/room details and giving cancellations precedence.
 
-The cron refresh is supplemented by refresh-on-read. This keeps the feed current
-even on sites where WordPress cron traffic is intermittent, while a short lock
-prevents several players from refreshing Sportlink simultaneously.
+Between 07:00 and 23:00 site-local time, scheduled refreshes look one programme
+TTL (five minutes) ahead to prepare feeds before expiry. Overnight they refresh
+only expired feeds. Refresh-on-read remains available, and a short lock prevents
+simultaneous refreshes. HTTP 429 pauses shared refreshes using `Retry-After`, bounded
+between five minutes and one day, and stops further feed calls in that pass.
+The throttle also applies to forced refresh; cached payloads remain available.
 
 ## Data model
 
@@ -111,8 +114,12 @@ Important fields include:
 | `update_channel` | `stable`, `beta` or `off`; selects an administrator-approved signed release |
 | `presentation_enabled` | Enables the browser-presentation pilot for this display |
 
-Online state is a three-minute transient so a heartbeat does not write post
-meta every minute. `last_seen_at` is persisted at most once every five minutes.
+Each heartbeat keeps its exact last-contact timestamp in a seven-day transient.
+The device is online only while that timestamp is less than three minutes old.
+`last_seen_at` in formatted responses prefers this value; the durable post-meta
+copy is written at most hourly. Revocation saves the exact transient timestamp
+before removing it and reports the device offline. After transient eviction, the
+durable value can therefore lag by up to an hour.
 
 Content is stored in private `rondo_signage_item` posts and playlists in private
 `rondo_signage_list` posts. Both use the native field registry and numbered

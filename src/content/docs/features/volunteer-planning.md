@@ -127,7 +127,9 @@ shift's actual duty type.
 Coordinators can choose a currently valid replacement candidate or leave a pending
 row open with `person_id: 0`. Candidate reads and publication rebuild eligibility.
 Editing, publishing and closing require the current `revision`; stale revisions
-return HTTP 409. A 15-minute option lock serializes planner mutations.
+return HTTP 409. A site-scoped MySQL named lock serializes planner mutations
+without waiting; contention returns the existing busy-proposal error. The database
+connection owns its lifetime. See [database locks](/architecture/concurrency/#database-named-locks).
 
 Select assignments with **Deze kandidaat indelen**. Candidates for different
 places on the same shift can be published separately. All proposed candidates
@@ -143,7 +145,11 @@ the saved selection and current revision.
 
 Each row rechecks the
 shift snapshot, current obligation, VOG, required pool, availability, capacity and status
-inside the existing shift write lock. Successful rows become explicit `assigned`
+inside the existing shift write lock. Publication reuses club-wide eligibility as
+candidate preselection, but rebuilds the selected person's current duty/family
+units and ledger for each row, clearing request-local state between assignments.
+Availability shares period/team calculations without treating missing source data
+as free time. Successful rows become explicit `assigned`
 duties and queue assignment mail. Invalid rows remain pending with an issue;
 successful rows stay published. `publish_more` tells the client to continue using
 the returned revision. The interface performs those follow-up requests itself.

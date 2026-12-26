@@ -18,7 +18,7 @@ The `CI and deploy` workflow separates release preparation from deployment:
 1. `Plan checks` decides whether the exact code has reusable successful PR checks.
 2. When fresh checks are needed, run JavaScript lint, browser error/performance
    privacy and REST session-recovery tests, build, PHP coding standards,
-   and three parallel PHP test groups. See [monitoring source verification](/architecture/error-monitoring/#source-verification) for the browser test command.
+   and four parallel PHP test groups. See [monitoring source verification](/architecture/error-monitoring/#source-verification) for the browser test command.
 3. On `main`, `_build-production.yml` prepares the exact commit while checks run:
    - Validate the full lowercase 40-character SHA and its ancestry in `main`.
    - Run `npm ci` and `npm run build`, including the required GlitchTip source-map
@@ -45,7 +45,7 @@ replaces the artifact.
 ### Parallel PHP tests
 
 `tests/ci/split_php_tests.py` discovers every `tests/Wpunit/**/*Test.php` file and
-assigns complete files deterministically to three groups using recorded duration
+assigns complete files deterministically to four groups using recorded duration
 weights from `php-test-durations.json`. New files receive a default weight;
 renamed or removed files cannot silently disappear through a timing allowlist.
 Each group has its own MySQL 8.4 service and WordPress 7.1 test install, and runs
@@ -58,6 +58,24 @@ days, including on failure. `fail-fast: false` lets every group finish. The stab
 **PHP tests** status aggregates all groups and blocks deployment on failures or
 unexpected skips. Local `composer test` still runs the complete suite.
 
+The throwaway CI MySQL services set `innodb_flush_log_at_trx_commit=0` and
+`sync_binlog=0` to avoid waiting for durable writes. These are test-service
+settings, not production database instructions.
+
+### Optional chunk import maps
+
+Ordinary builds retain their normal hashed imports. `RONDO_CHUNK_IMPORT_MAP=1`
+enables Vite's fixed chunk names plus `dist/importmap.json`. WordPress prints
+that map before the first module preload. Release validation checks every hashed
+JavaScript reference against the current build or a map target from that build;
+carried assets from the prior release cannot satisfy a missing/outdated map.
+
+PR CI builds both modes and runs Chromium, Firefox and WebKit smoke checks with
+an existing worker and rollback. The option remains gated; these checks do not
+enable import-map builds in production. Composer's pre-autoload cleanup retains
+only Google's `Walletobjects` service; add any newly required Google service to
+that allowlist before using it.
+
 ### Reusing verified PR checks
 
 `tests/ci/reuse_pr_checks.py` can reuse checks only for a push to `main` associated
@@ -65,10 +83,10 @@ with a merged PR from the same repository whose merge SHA is that exact commit.
 It requires a completed successful `ci.yml` PR run for the PR's current head,
 a non-expired `ci-tree-{attempt}-{pr}-{tree}` artifact matching the current full
 Git tree, and exactly one successful instance of every required job, including
-all three PHP groups. PR tree markers are retained for seven days. A green overall
+all four PHP groups. PR tree markers are retained for seven days. A green overall
 run with skipped or missing jobs is insufficient.
 
-With valid proof, JavaScript, PHP standards, mobile and PHP group jobs are skipped
+With valid proof, JavaScript, PHP standards and PHP group jobs are skipped
 on the main push; the stable PHP status validates that decision. The production
 release still builds for the main commit and deployment waits for it. Changed
 trees, missing evidence, API failures and direct pushes without qualifying PR

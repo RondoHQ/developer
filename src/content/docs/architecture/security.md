@@ -65,10 +65,17 @@ root. Keep the installed script and parent directories root-owned, and preserve
 
 The monitor samples production administrator IDs and application-password UUIDs,
 and reads categorized nginx events from `/var/log/nginx/rondo-security.log`.
-New accounts/credentials, rejected integration authentication, sensitive HTTP 2xx
-responses and ten blocked sensitive requests within five minutes can alert.
-Events reversed between minute samples can be missed. Repeated alerts are grouped
-for fifteen minutes; undelivered counts remain pending for retry.
+New accounts/credentials, rejected integration authentication and sensitive HTTP 2xx
+responses enter the immediate alert path. Events reversed between minute samples
+can be missed. Repeated immediate alerts are grouped for fifteen minutes;
+undelivered counts remain pending for retry.
+
+Blocked sensitive-file requests retain minute-by-minute audit counts and queue
+separately by site and Amsterdam calendar date. At or after 08:00 Europe/Amsterdam,
+the first available run emails one **Daily security digest** for completed days
+with activity. Empty days generate no email. Failed delivery preserves the queue;
+immediate alerts run first. Migration seeds already audited blocks from the
+current day up to the saved current-log cursor without auditing them again.
 
 The dedicated nginx log contains timestamp, host and category, without request
 parameters or Authorization headers. Normal access logs remain local for detailed
@@ -102,6 +109,23 @@ endpoint only after inventory, log processing, any due file scan and due alert
 delivery succeed. The host monitor uses a five-minute window with one missed
 window; external detection can take another interval. Inspect the systemd journal,
 pending alerts and the path report before declaring an alert resolved.
+
+### Verified Dutch WordPress translations
+
+Changed, already baselined Dutch core/plugin/theme PHP translations under
+`wp-content/languages` can advance the baseline without routine email only when
+owner and mode are unchanged (0644 or 0640) and the exact ZIP member matches the
+official package for the installed version. Core/plugin PHP version headers must
+still match the baseline; themes use `style.css`. Headers are read as the site
+account without loading WordPress. A separate `nobody` process downloads bounded
+HTTPS ZIPs from `downloads.wordpress.org` in memory without extraction or execution.
+
+The journal records the path, version and digest, while `RONDO-AUDIT files_changed`
+counts still reach the audit collector. New/removed files, symlinks, permission
+changes, unsupported packages, unavailable downloads and byte mismatches keep the
+normal alert path. A translation revision date alone never establishes trust.
+`test_translations.py` and `test_watch.py` cover package matching, digest timing,
+rotation, migration and failed-delivery retries.
 
 ## External audit collection
 

@@ -23,6 +23,26 @@ The per-team `_rondo_team_matches_cache` post meta retains the season's fixtures
 
 The calendar link is a shareable capability granting access only to fixture information, never members or contact information. The overview exposes it to users who can read the team. My Details also exposes it for the current teams of people already included in the household response. An unmatched team has an empty calendar until it can be resolved; an existing cached team whose mapping disappears retains its last-known-good calendar.
 
+### Stored overview while refreshing
+
+`GET /rondo/v1/teams/{id}/matches?stored=1` uses the same published-team/access
+checks and makes no Sportlink calls or writes. It returns the stored feed with
+`stored: true` and its calendar URL only when it belongs to the current season
+and exact PublicTeamId/activity identity and is less than six hours old.
+Otherwise HTTP 200 returns `{ "stored": false }`.
+
+The team tab requests stored data alongside the normal refresh, and shows its
+last-updated time with **Nieuwste gegevens ophalen…**. The normal response always
+wins, even when stored data arrives later. When another request owns the refresh
+lock, an existing feed returns `refreshing: true`; the client polls every two
+seconds until it completes. Failed refreshes keep available data with an explicit
+outdated warning and retry action. HTTP 401/403/404 hides retained data. An empty
+stored list is never presented as proof that no matches exist while refresh is
+pending or failed. The ICS route retains its normal refresh behavior.
+
+`TeamMatchesTest` and `teamSchedule.test.mjs` cover no-write reads, age/identity
+boundaries, authorization, response ordering and empty/outdated states.
+
 ## My Details household teams
 
 `GET /rondo/v1/people/household` adds `teams: [{ id, name, calendar_url }]` for each existing household person (self, minor children, and other parents). Only published teams from currently dated work-history roles are included, with duplicate player/staff roles collapsed. Past and future roles, committees, and external teams are omitted. An end date equal to today is still current. Explicit dates override a stale `is_current` flag.

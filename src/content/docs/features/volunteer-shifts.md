@@ -52,8 +52,11 @@ There is no assignment post type. A shift's `assigned_persons` meta holds an arr
 | `_shift_customized` | The shift was edited by hand, so template re-rollout must never overwrite or delete it. |
 
 Because `assigned_persons` is a single serialized value, every mutation runs inside
-`MemberShifts::with_shift_write_lock()` — an `add_option()`-based lock. Two members
-claiming the last spot at the same moment would otherwise overwrite each other.
+`MemberShifts::with_shift_write_lock()` using a site-scoped MySQL named lock.
+The shift metadata cache is refreshed after acquiring it, so capacity is checked
+against the current stored assignments. A busy lock returns HTTP 503 `shift_busy`;
+connection termination releases it without an expiring option. Two members claiming
+the last spot would otherwise overwrite each other. See [database locks](/architecture/concurrency/#database-named-locks).
 
 ## How shifts come into existence
 

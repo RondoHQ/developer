@@ -107,7 +107,7 @@ Person summaries keep `name` as a backwards-compatible full display name and als
 
 Sort surname columns by `last_name`, not by the combined display value. This keeps a name such as `de Valk` under V rather than D. Use `first_name` as the secondary sort for equal surnames.
 
-`GET /rondo/v1/people/filtered` accepts `first_name` and `last_name` text filters. The `last_name` filter matches the displayed surname, including the infix. Both `first_name` and `last_name` are valid `orderby` values.
+`GET /rondo/v1/people/filtered` accepts `first_name` and `last_name` text filters. The `last_name` filter matches the displayed surname, including the infix. Both `first_name` and `last_name` are valid `orderby` values. Every filtered-list ordering ends with `p.ID ASC` as a unique tie-breaker, so people sharing all selected sort values do not move between pages.
 
 The `leeftijdsgroep` filter accepts one age group or a comma-separated list, for example `leeftijdsgroep=Onder%206,Onder%207,Onder%2013`. A person matches any selected group; other filters and the caller's access restrictions still apply. Omit the parameter for all permitted groups. Existing single-group URLs remain valid. The People filter offers checkboxes for these choices, preserves them during navigation, and uses the same selection for pagination and CSV exports.
 

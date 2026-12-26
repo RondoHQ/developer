@@ -178,6 +178,12 @@ Administrators and users with the `toegangscontrole` capability.
 }
 ```
 
+Verified person summaries also expose `photo_thumbnail`, now using the full-size
+protected profile photo for visual comparison at scanner size. The ordinary
+`thumbnail` field retains its compact-avatar meaning. JSON URL values use raw
+query separators rather than HTML entities, preserving signed photo parameters;
+HTML renderers must still escape URLs for their output context.
+
 Scanner UIs use `is_sponsor` to show `company_name` as **Bedrijf** for Sponsor passes. Other pass types continue to show the KNVB ID.
 
 `pass_type` is the exact wallet-pass variant encoded when the pass was issued:

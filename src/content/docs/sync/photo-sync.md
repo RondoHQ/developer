@@ -26,6 +26,14 @@ Previously affected records need a targeted photo re-upload because their photo
 date may already have been marked as synced. Manual Rondo photo protection still
 applies.
 
+### Import download errors
+
+Photo-download failures retain a diagnostic `error` in the failed result: HTTP
+status, a response smaller than 100 bytes, or the underlying fetch/filesystem
+exception. The People run summary and dashboard can therefore show causes such
+as a photos-directory permission failure instead of only a generic download error.
+This does not mark the photo as successfully downloaded or change its retry state.
+
 ## Sportlink photo removal
 
 When the source removes an imported photo, Sync calls the administrator/integration

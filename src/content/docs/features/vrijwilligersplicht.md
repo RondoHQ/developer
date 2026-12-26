@@ -476,7 +476,7 @@ The section displays the shared **Geldig** badge when approval and a completion 
 
 ## IVA approval notification
 
-After a successful `POST /rondo/v1/iva/upload`, Rondo sends a review request to every unique,
+After a successful `POST /rondo/v1/iva/upload`, Rondo queues a review request to every unique,
 deliverable address belonging to a user with `rondo_iva_approve` (administrators are included).
 The message links to `/vrijwilligers/iva?review={person_id}`. That deep link limits the IVA overview
 to the newly uploaded certificate, where the approver can open the private file and approve it. The
@@ -486,7 +486,15 @@ template type `iva_review_requested`. Shared contact addresses receive only one 
 
 The upload succeeds even when there is no deliverable approver address or mail delivery fails. The
 upload response exposes the notification result as `notification.status`, plus the `sent` and
-`failed` counts.
+`failed` counts. Usually this is `queued` with zero sent/failed counts: one
+`rondo_iva_review_notice` event per person runs through WP-Cron. Repeated pending
+uploads share the event. The existing ten-minute throttle is checked at upload
+and send time; a failed event scheduling attempt falls back to sending directly.
+
+Cron rechecks that the person is published and still has an attached certificate
+waiting for review. Approval or rejection clears the waiting event. Sent timeline
+entries retain the certificate uploader as their author even though cron has no
+logged-in user. A queued status proves scheduling, not mail acceptance or delivery.
 
 ### Member notification after approval
 
